@@ -172,6 +172,7 @@ const pad=n=>String(n).padStart(2,'0');
 const now=new Date();
 const TODAY=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
 const CUR=TODAY.slice(0,7);
+const START='2026-12';
 const MNAMES=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const mlab=m=>{const[y,mo]=m.split('-');return MNAMES[+mo-1]+' '+y};
 const dim=m=>{const[y,mo]=m.split('-').map(Number);return new Date(y,mo,0).getDate()};
@@ -239,7 +240,8 @@ function pace(amt,spent,p){
 /* ---------- render ---------- */
 function render(){
   $('#mlabel').textContent=S.month===CUR?mlab(S.month):mlab(S.month);
-  $('#next').disabled=S.month>=CUR;
+  $('#next').disabled=S.month>=CUR;$('#prev').disabled=S.month<=START;
+  $('#prev').hidden=$('#next').hidden=CUR<=START;
   const w=S.canWrite&&!!S.db;
   $('#fab').hidden=!w;$('#addcap').hidden=!w||S.month!==CUR;
   renderSeed();renderJoint();renderPerson();renderLog();
@@ -412,7 +414,7 @@ $('#tundo').onclick=async()=>{const f=undoFn;undoFn=null;$('#toast').classList.r
 document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('.t');if(!b)return;S.view=b.dataset.v;
   document.querySelectorAll('.t').forEach(t=>t.classList.toggle('on',t===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='v-'+S.view));scrollTo(0,0)});
 $('#fab').onclick=()=>expenseSheet(null);
-$('#prev').onclick=()=>setMonth(shiftM(S.month,-1));
+$('#prev').onclick=()=>{if(S.month>START)setMonth(shiftM(S.month,-1))};
 $('#next').onclick=()=>{if(S.month<CUR)setMonth(shiftM(S.month,1))};
 $('#caps').addEventListener('click',e=>{const b=e.target.closest('[data-cap]');if(b&&S.canWrite&&S.db)editCap(b.dataset.cap)});
 $('#addcap').onclick=()=>formSheet({title:'New cap',saveLabel:'Add',fields:[{k:'name',label:'Name',req:true,ph:'e.g. Eating out'},{k:'amt',label:'Monthly cap (₹)',num:true,ph:'0'}],
