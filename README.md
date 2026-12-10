@@ -9,6 +9,10 @@ A shared budget web app for two phones. It runs on GitHub Pages, keeps its data 
 
 ## One-time setup (about 10 minutes)
 
+### 0. Turn on the website
+1. This repository's **Settings > General > Danger Zone > Change visibility > Public**. GitHub Pages is free only for public repositories. The code holds no budget data or passwords.
+2. **Settings > Pages**: under Build and deployment, Source **Deploy from a branch**, Branch **main** and **/ (root)**, then **Save**. After a minute the site is at https://cooper-pets.github.io/household-budget/.
+
 ### 1. Create the Firebase project
 1. Go to https://console.firebase.google.com and click **Create a project**. Any name works, such as `household-budget`. Google Analytics is not needed.
 2. **Build > Firestore Database > Create database.** Pick the `asia-south1 (Mumbai)` location and start in **production mode**.
