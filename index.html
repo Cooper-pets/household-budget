@@ -106,6 +106,9 @@ label.f input.hug{font-size:28px;font-weight:600}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;z-index:30;display:none;gap:14px;align-items:center;font-size:15px;max-width:92vw}
 .toast.on{display:flex}.toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;min-height:36px}
 .who{font-size:13px;color:var(--mute)}
+.tg{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px;cursor:pointer}
+.tg input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--pr);flex:none}
+.tg small{display:block;color:var(--mute);font-size:13px}
 .gate{max-width:420px;margin:12vh auto 0;padding:0 20px}
 .gate h2{font-size:30px}
 .gate .pri{width:100%;min-height:52px;border:0;border-radius:14px;font-weight:600}
@@ -179,7 +182,7 @@ const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v)
 const S={db:null,user:null,me:ls.get('hb.me')||'a',month:CUR,view:'joint',pv:ls.get('hb.pv')||'a',
   caps:[],capsReady:false,people:{a:null,b:null},peopleReady:false,exp:[],expReady:false,snap:null,canWrite:true,logf:'all',myId:null};
 const PKEYS=['a','b'];
-const pname=k=>(S.people[k]?.name)||(k==='a'?'Person 1':'Person 2');
+const pname=k=>(S.people[k]?.name)||(k==='a'?'Arun':'Shiv');
 
 /* ---------- status ---------- */
 const status=t=>{$('#status').textContent=t||''};
@@ -258,21 +261,27 @@ function renderPerson(){
   $('#pseg').innerHTML=PKEYS.map(k=>`<button data-p="${k}" class="${S.pv===k?'on':''}">${esc(pname(k))}</button>`).join('');
   const P=S.people[S.pv];
   if(!P){$('#person').innerHTML=`<p class="empty">${S.peopleReady?'Nothing set up for this person yet.':'Loading…'}</p>`+(S.peopleReady&&S.canWrite&&S.db?`<button class="add" id="pinit">Set up ${esc(pname(S.pv))}</button>`:'');return}
-  const sal=+P.salary||0,mands=Array.isArray(P.mandates)?P.mandates:[],mt=mands.reduce((a,m)=>a+(+m.amt||0),0);
-  const pct=P.savePct==null?30:+P.savePct,sav=sal*pct/100,left=sal-mt-sav;
+  const sal=+P.salary||0,mands=Array.isArray(P.mandates)?P.mandates:[],sum=l=>l.reduce((a,m)=>a+(+m.amt||0),0);
+  const mt=sum(mands),out=sum(mands.filter(m=>!m.sav)),inSav=sum(mands.filter(m=>m.sav));
+  const pct=P.savePct==null?30:+P.savePct,target=sal*pct/100,extra=Math.max(0,target-inSav),sav=inSav+extra,left=sal-out-sav;
+  const savNames=mands.filter(m=>m.sav).map(m=>m.name);
+  const savLine=!savNames.length?'Mark mandates like SIP as savings to count them here.'
+    :extra>0?`${R(inSav)} already saved via ${savNames.join(', ')}. Set aside ${R(extra)} more to reach ${pct}%.`
+    :`${R(inSav)} saved via ${savNames.join(', ')}. Target of ${pct}% (${R(target)}) is met${inSav>target?', with '+R(inSav-target)+' extra':''}.`;
   const w=x=>sal>0?Math.max(0,x/sal*100):0;
   const ed=S.canWrite&&!!S.db;
   $('#person').innerHTML=`<div class="hero">
     <div class="k">Left to spend after mandates and savings</div>
     <div class="big" style="color:${left<0?'var(--red)':'inherit'}">${esc(R(left))}</div>
-    <div class="wf" aria-hidden="true"><i style="width:${w(mt)}%;background:var(--amb)"></i><i style="width:${w(sav)}%;background:var(--pr)"></i><i style="width:${w(left)}%;background:color-mix(in srgb,var(--pr) 35%,transparent)"></i></div>
-    <div class="lg"><span style="--c:var(--amb)">Mandates ${esc(R(mt))}</span><span style="--c:var(--pr)">Savings ${esc(R(sav))}</span><span style="--c:color-mix(in srgb,var(--pr) 35%,transparent)">Left ${esc(R(Math.max(0,left)))}</span></div>
+    <div class="wf" aria-hidden="true"><i style="width:${w(out)}%;background:var(--amb)"></i><i style="width:${w(sav)}%;background:var(--pr)"></i><i style="width:${w(left)}%;background:color-mix(in srgb,var(--pr) 35%,transparent)"></i></div>
+    <div class="lg"><span style="--c:var(--amb)">Outgoings ${esc(R(out))}</span><span style="--c:var(--pr)">Savings ${esc(R(sav))}</span><span style="--c:color-mix(in srgb,var(--pr) 35%,transparent)">Left ${esc(R(Math.max(0,left)))}</span></div>
    </div>
    <button class="li" data-edit="name" ${ed?'':'disabled'}><span>Name</span><span class="amt">${esc(P.name||'')}</span></button>
    <button class="li" data-edit="salary" ${ed?'':'disabled'}><span>Monthly salary</span><span class="amt">${esc(R(sal))}</span></button>
-   <button class="li" data-edit="save" ${ed?'':'disabled'}><span>Savings target<small>${esc(pct)}% of salary</small></span><span class="amt">${esc(R(sav))}</span></button>
-   <div class="sh">Mandates <span>${esc(R(mt))} a month</span></div>
-   ${mands.length?mands.map(m=>`<button class="li" data-mand="${esc(m.id)}" ${ed?'':'disabled'}><span>${esc(m.name)}</span><span class="amt">${esc(R(m.amt))}</span></button>`).join(''):'<p class="empty">No mandates yet. Add fixed monthly outgoings like rent or EMIs.</p>'}
+   <button class="li" data-edit="save" ${ed?'':'disabled'}><span>Savings target<small>${esc(pct)}% of salary · ${esc(R(target))}</small></span><span class="amt">${esc(R(sav))}</span></button>
+   <p class="sub" style="margin:8px 0 0">${esc(savLine)}</p>
+   <div class="sh">Mandates <span>${esc(R(mt))} a month${inSav?' · '+esc(R(inSav))+' is savings':''}</span></div>
+   ${mands.length?mands.map(m=>`<button class="li" data-mand="${esc(m.id)}" ${ed?'':'disabled'}><span>${esc(m.name)}${m.sav?' <span class="chip">Savings</span>':''}</span><span class="amt">${esc(R(m.amt))}</span></button>`).join(''):'<p class="empty">No mandates yet. Add fixed monthly outgoings like rent or EMIs.</p>'}
    ${ed?'<button class="add" id="addmand">+ Add a mandate</button>':''}`;
 }
 function renderLog(){
@@ -300,12 +309,12 @@ function closeSheet(){$('#scrim').classList.remove('on');$('#sheet').innerHTML='
 $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 function formSheet({title,fields,onSave,onDelete,saveLabel='Save'}){
-  openSheet(`<h3>${esc(title)}</h3><form id="sf">${fields.map(f=>`<label class="f">${esc(f.label)}<input id="sf-${f.k}" ${f.num?'inputmode="decimal" type="text"':'type="'+(f.type||'text')+'"'} value="${esc(f.value??'')}" ${f.ph?`placeholder="${esc(f.ph)}"`:''}></label>`).join('')}
+  openSheet(`<h3>${esc(title)}</h3><form id="sf">${fields.map(f=>f.check?`<label class="tg"><input type="checkbox" id="sf-${f.k}" ${f.value?'checked':''}><span>${esc(f.label)}<small>${esc(f.hint||'')}</small></span></label>`:`<label class="f">${esc(f.label)}<input id="sf-${f.k}" ${f.num?'inputmode="decimal" type="text"':'type="'+(f.type||'text')+'"'} value="${esc(f.value??'')}" ${f.ph?`placeholder="${esc(f.ph)}"`:''}></label>`).join('')}
     <p class="err" id="serr"></p><div class="acts">${onDelete?'<button type="button" class="del" id="sdel">Delete</button>':''}<button type="button" class="sec" id="scan">Cancel</button><button class="pri">${esc(saveLabel)}</button></div></form>`,sh=>{
     sh.querySelector('#scan').onclick=closeSheet;
     onDelete&&(sh.querySelector('#sdel').onclick=async()=>{await guard(onDelete);});
     sh.querySelector('#sf').onsubmit=async ev=>{ev.preventDefault();const v={};
-      for(const f of fields){let x=sh.querySelector('#sf-'+f.k).value.trim();
+      for(const f of fields){if(f.check){v[f.k]=sh.querySelector('#sf-'+f.k).checked;continue}let x=sh.querySelector('#sf-'+f.k).value.trim();
         if(f.num){x=x.replace(/[₹,\s]/g,'');if(x==='')x='0';if(!/^\d+(\.\d+)?$/.test(x)){sh.querySelector('#serr').textContent=f.label+' must be a number.';return}x=+x}
         else if(f.req&&!x){sh.querySelector('#serr').textContent=f.label+' is needed.';return}
         v[f.k]=x}
@@ -393,11 +402,11 @@ $('#person').addEventListener('click',e=>{
     return}
   const md=e.target.closest('[data-mand]');
   if(md&&P){const m=(P.mandates||[]).find(x=>x.id===md.dataset.mand);if(!m)return;
-    formSheet({title:'Edit mandate',fields:[{k:'name',label:'Name',value:m.name,req:true},{k:'amt',label:'Amount per month (₹)',value:m.amt||'',num:true,ph:'0'}],
-      onSave:v=>savePerson(k,{mandates:P.mandates.map(x=>x.id===m.id?{...x,name:v.name,amt:v.amt}:x)}),
+    formSheet({title:'Edit mandate',fields:[{k:'name',label:'Name',value:m.name,req:true},{k:'amt',label:'Amount per month (₹)',value:m.amt||'',num:true,ph:'0'},{k:'sav',label:'Counts as savings',hint:'For SIP, chit, RD and the like. It counts towards your savings target instead of being spent.',check:true,value:!!m.sav}],
+      onSave:v=>savePerson(k,{mandates:P.mandates.map(x=>x.id===m.id?{...x,name:v.name,amt:v.amt,sav:v.sav}:x)}),
       onDelete:()=>savePerson(k,{mandates:P.mandates.filter(x=>x.id!==m.id)})});return}
-  if(e.target.closest('#addmand')&&P)formSheet({title:'New mandate',saveLabel:'Add',fields:[{k:'name',label:'Name',req:true,ph:'e.g. Rent'},{k:'amt',label:'Amount per month (₹)',num:true,ph:'0'}],
-    onSave:v=>savePerson(k,{mandates:[...(P.mandates||[]),{id:uid(),name:v.name,amt:v.amt}]})});
+  if(e.target.closest('#addmand')&&P)formSheet({title:'New mandate',saveLabel:'Add',fields:[{k:'name',label:'Name',req:true,ph:'e.g. Rent'},{k:'amt',label:'Amount per month (₹)',num:true,ph:'0'},{k:'sav',label:'Counts as savings',hint:'For SIP, chit, RD and the like. It counts towards your savings target instead of being spent.',check:true}],
+    onSave:v=>savePerson(k,{mandates:[...(P.mandates||[]),{id:uid(),name:v.name,amt:v.amt,sav:v.sav}]})});
 });
 $('#logf').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;S.logf=b.dataset.f;renderLog()});
 $('#log').addEventListener('click',e=>{const b=e.target.closest('[data-exp]');if(!b)return;const x=S.exp.find(y=>y.id===b.dataset.exp);if(x&&S.canWrite&&S.db)expenseSheet(x)});
@@ -439,15 +448,15 @@ function renderSeed(){
 }
 async function seed(){
   const b=S.db.batch(),M=['Car loan','Gold chit','Insurance','SIP','Cooper food','Diesel','Internet','Gas','Credit card'];
-  b.set(S.db.doc('people/a'),{name:'Arun',salary:0,savePct:30,mandates:M.map((n,i)=>({id:'m'+(i+1),name:n,amt:0}))});
-  b.set(S.db.doc('people/b'),{name:'Wife',salary:0,savePct:30,mandates:[]});
+  b.set(S.db.doc('people/a'),{name:'Arun',salary:0,savePct:30,mandates:M.map((n,i)=>({id:'m'+(i+1),name:n,amt:0,sav:n==='SIP'||n==='Gold chit'}))});
+  b.set(S.db.doc('people/b'),{name:'Shiv',salary:0,savePct:30,mandates:[]});
   [['swiggy','Swiggy',3000,1],['zepto','Zepto',2000,2],['groceries','Groceries',5000,3],['shopping','Shopping',0,4],['other','Other',0,9999]]
     .forEach(([id,name,amt,order])=>b.set(S.db.doc('caps/'+id),{name,amt,order}));
   await b.commit();
 }
 document.addEventListener('click',e=>{if(e.target.id==='doseed'){e.target.disabled=true;seed().catch(()=>{e.target.disabled=false;status('Could not load the starting setup.')})}
   if(e.target.id==='signout'&&window.firebase)firebase.auth().signOut()});
-let subs=[];
+let subs=[],renamed=false;
 function start(){
   if(!window.firebase||!firebase.initializeApp){gate('<h2>Household budget</h2><p class="sub">Could not load. Check your internet connection and reopen the app.</p>');return}
   const cfg=window.FIREBASE_CONFIG;
@@ -464,7 +473,7 @@ function start(){
     let cf=false,pf=false;
     const fail=what=>err=>status(err&&err.code==='permission-denied'?'This account ('+(u.email||'')+') is not on the allowed list in the Firestore rules.':what+' could not load ('+(err&&err.code||'error')+').');
     subs.push(db.collection('caps').onSnapshot({includeMetadataChanges:true},q=>{S.caps=q.docs.map(d=>({id:d.id,...d.data()}));S.capsReady=true;if(!q.metadata.fromCache){cf=true;S.capsFirm=true}maybeSnapshot(cf,pf);render()},fail('Caps')));
-    subs.push(db.collection('people').onSnapshot({includeMetadataChanges:true},q=>{S.people={a:null,b:null};for(const d of q.docs)if(PKEYS.includes(d.id))S.people[d.id]=d.data();S.peopleReady=true;if(!q.metadata.fromCache){pf=true;S.peopleFirm=true}maybeSnapshot(cf,pf);render()},fail('People')));
+    subs.push(db.collection('people').onSnapshot({includeMetadataChanges:true},q=>{S.people={a:null,b:null};for(const d of q.docs)if(PKEYS.includes(d.id))S.people[d.id]=d.data();if(!q.metadata.fromCache&&S.people.b&&S.people.b.name==='Wife'&&!renamed){renamed=true;db.doc('people/b').update({name:'Shiv'}).catch(()=>{})}S.peopleReady=true;if(!q.metadata.fromCache){pf=true;S.peopleFirm=true}maybeSnapshot(cf,pf);render()},fail('People')));
     subMonth();
   });
 }
