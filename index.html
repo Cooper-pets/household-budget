@@ -271,10 +271,10 @@ function renderPerson(){
   const k=S.pv,cl=pcats(k),psp=pspent(k,cl),pt=Object.values(psp).reduce((a,b)=>a+b,0);
   const ct=S.exp.filter(e=>isCommon(e)&&e.who===k).reduce((a,e)=>a+(+e.amt||0),0);
   const pct=P.savePct==null?30:+P.savePct,target=sal*pct/100,left=sal-mt-pt-ct;
-  const proj=inSav+Math.max(0,left),gap=target-proj,goal=target>0?proj/target:0,rate=sal>0?proj/sal*100:0;
+  const gap=target-inSav,keep=Math.max(0,gap),safe=left-keep,goal=target>0?inSav/target:0;
   const savNames=mands.filter(m=>m.sav).map(m=>m.name);
-  const goalChip=!(target>0)?['Set a salary','mut']:gap<=0?['On track','']:['Short by '+R(gap),'amb'];
-  const savLine=`${R(inSav)} from ${savNames.length?savNames.join(', '):'savings mandates (none ticked yet)'} + ${R(Math.max(0,left))} not spent yet${S.month===CUR?'. This falls as you spend.':'.'}${gap>0&&target>0?` Spend ${R(gap)} less to hit ${pct}%.`:target>0&&S.month===CUR?` You can still spend ${R(-gap)} and hit ${pct}%.`:''}`;
+  const goalChip=!(target>0)?['Set a salary','mut']:gap<=0?['Target met','']:['Short by '+R(gap),'amb'];
+  const savLine=savNames.length?'From '+savNames.join(', ')+'.':'Tick "Counts as savings" on mandates like SIP to count them here.';
   const pp=monthPos();
   const w=x=>sal>0?Math.max(0,x/sal*100):0;
   const ed=S.canWrite&&!!S.db;
@@ -287,9 +287,12 @@ function renderPerson(){
    </div>
    <div class="hero" style="margin-top:12px">
     <div class="row"><span class="k">Savings goal, ${esc(pct)}% of salary</span><span class="chip ${goalChip[1]}">${esc(goalChip[0])}</span></div>
-    <div class="row" style="margin-top:4px"><span class="big" style="font-size:28px">${esc(R(proj))} <small>of ${esc(R(target))}</small></span><span class="amt k">${Math.round(rate)}% of salary</span></div>
+    <div class="row" style="margin-top:4px"><span class="big" style="font-size:28px">${esc(R(inSav))} <small>of ${esc(R(target))}</small></span><span class="amt k">${Math.round(goal*100)}% of goal</span></div>
     <div class="bar"><i class="${gap<=0&&target>0?'':'amb'}" style="width:${Math.min(100,goal*100)}%;${gap<=0?'background:var(--pr)':''}"></i></div>
     <div class="meta"><span>${esc(savLine)}</span></div>
+    <div class="row" style="margin-top:12px"><span>Keep aside</span><span class="amt">${esc(R(keep))}</span></div>
+    <div class="row" style="margin-top:4px"><b>Safe to spend this month</b><b class="amt" style="color:${safe<0?'var(--red)':'inherit'}">${esc(R(safe))}</b></div>
+    <div class="meta"><span>${safe<0?'Spending has already eaten into the savings goal by '+esc(R(-safe))+'.':'Left this month minus what to keep aside. Goes down as you add spends.'}</span></div>
    </div>
    <div class="sh" style="margin-top:20px">${esc(pname(k))}'s spends <span>${esc(R(pt))}</span></div>
    ${cl.map(c=>capRow(c,psp[c.id]||0,pp,'data-pcat')).join('')}
