@@ -263,23 +263,29 @@ function renderPerson(){
   if(!P){$('#person').innerHTML=`<p class="empty">${S.peopleReady?'Nothing set up for this person yet.':'Loading…'}</p>`+(S.peopleReady&&S.canWrite&&S.db?`<button class="add" id="pinit">Set up ${esc(pname(S.pv))}</button>`:'');return}
   const sal=+P.salary||0,mands=Array.isArray(P.mandates)?P.mandates:[],sum=l=>l.reduce((a,m)=>a+(+m.amt||0),0);
   const mt=sum(mands),out=sum(mands.filter(m=>!m.sav)),inSav=sum(mands.filter(m=>m.sav));
-  const pct=P.savePct==null?30:+P.savePct,target=sal*pct/100,extra=Math.max(0,target-inSav),sav=inSav+extra,left=sal-out-sav;
+  const pct=P.savePct==null?30:+P.savePct,target=sal*pct/100,left=sal-mt,gap=target-inSav,goal=target>0?inSav/target:0;
   const savNames=mands.filter(m=>m.sav).map(m=>m.name);
-  const savLine=!savNames.length?'Mark mandates like SIP as savings to count them here.'
-    :extra>0?`${R(inSav)} already saved via ${savNames.join(', ')}. Set aside ${R(extra)} more to reach ${pct}%.`
-    :`${R(inSav)} saved via ${savNames.join(', ')}. Target of ${pct}% (${R(target)}) is met${inSav>target?', with '+R(inSav-target)+' extra':''}.`;
+  const rate=sal>0?inSav/sal*100:0;
+  const goalChip=!(target>0)?['Set a salary','mut']:gap<=0?['Target met','']:['Short by '+R(gap),'amb'];
+  const savLine=!savNames.length?'Tick "Counts as savings" on mandates like SIP or Gold chit to track them here.'
+    :`From ${savNames.join(', ')}. ${gap>0?`To reach ${pct}%, save ${R(gap)} more out of the ${R(Math.max(0,left))} left${left>=gap?'':' (more than what is left)'}.`:`That's ${Math.round(rate)}% of salary${gap<0?', '+R(-gap)+' above target':''}.`}`;
   const w=x=>sal>0?Math.max(0,x/sal*100):0;
   const ed=S.canWrite&&!!S.db;
   $('#person').innerHTML=`<div class="hero">
-    <div class="k">Left to spend after mandates and savings</div>
+    <div class="k">Left after mandates</div>
     <div class="big" style="color:${left<0?'var(--red)':'inherit'}">${esc(R(left))}</div>
-    <div class="wf" aria-hidden="true"><i style="width:${w(out)}%;background:var(--amb)"></i><i style="width:${w(sav)}%;background:var(--pr)"></i><i style="width:${w(left)}%;background:color-mix(in srgb,var(--pr) 35%,transparent)"></i></div>
-    <div class="lg"><span style="--c:var(--amb)">Outgoings ${esc(R(out))}</span><span style="--c:var(--pr)">Savings ${esc(R(sav))}</span><span style="--c:color-mix(in srgb,var(--pr) 35%,transparent)">Left ${esc(R(Math.max(0,left)))}</span></div>
+    <div class="wf" aria-hidden="true"><i style="width:${w(out)}%;background:var(--amb)"></i><i style="width:${w(inSav)}%;background:var(--pr)"></i><i style="width:${w(left)}%;background:color-mix(in srgb,var(--pr) 35%,transparent)"></i></div>
+    <div class="lg"><span style="--c:var(--amb)">Outgoings ${esc(R(out))}</span><span style="--c:var(--pr)">Savings ${esc(R(inSav))}</span><span style="--c:color-mix(in srgb,var(--pr) 35%,transparent)">Left ${esc(R(Math.max(0,left)))}</span></div>
+   </div>
+   <div class="hero" style="margin-top:12px">
+    <div class="row"><span class="k">Savings goal, ${esc(pct)}% of salary</span><span class="chip ${goalChip[1]}">${esc(goalChip[0])}</span></div>
+    <div class="row" style="margin-top:4px"><span class="big" style="font-size:28px">${esc(R(inSav))} <small>of ${esc(R(target))}</small></span><span class="amt k">${Math.round(rate)}% saved</span></div>
+    <div class="bar"><i class="${gap<=0&&target>0?'':'amb'}" style="width:${Math.min(100,goal*100)}%;${gap<=0?'background:var(--pr)':''}"></i></div>
+    <div class="meta"><span>${esc(savLine)}</span></div>
    </div>
    <button class="li" data-edit="name" ${ed?'':'disabled'}><span>Name</span><span class="amt">${esc(P.name||'')}</span></button>
    <button class="li" data-edit="salary" ${ed?'':'disabled'}><span>Monthly salary</span><span class="amt">${esc(R(sal))}</span></button>
-   <button class="li" data-edit="save" ${ed?'':'disabled'}><span>Savings target<small>${esc(pct)}% of salary · ${esc(R(target))}</small></span><span class="amt">${esc(R(sav))}</span></button>
-   <p class="sub" style="margin:8px 0 0">${esc(savLine)}</p>
+   <button class="li" data-edit="save" ${ed?'':'disabled'}><span>Savings goal<small>${esc(pct)}% of salary</small></span><span class="amt">${esc(R(target))}</span></button>
    <div class="sh">Mandates <span>${esc(R(mt))} a month${inSav?' · '+esc(R(inSav))+' is savings':''}</span></div>
    ${mands.length?mands.map(m=>`<button class="li" data-mand="${esc(m.id)}" ${ed?'':'disabled'}><span>${esc(m.name)}${m.sav?' <span class="chip">Savings</span>':''}</span><span class="amt">${esc(R(m.amt))}</span></button>`).join(''):'<p class="empty">No mandates yet. Add fixed monthly outgoings like rent or EMIs.</p>'}
    ${ed?'<button class="add" id="addmand">+ Add a mandate</button>':''}`;
@@ -398,7 +404,7 @@ $('#person').addEventListener('click',e=>{
   if(ed&&P){const t=ed.dataset.edit;
     if(t==='name')formSheet({title:'Name',fields:[{k:'name',label:'Name',value:P.name,req:true}],onSave:v=>savePerson(k,{name:v.name})});
     if(t==='salary')formSheet({title:'Monthly salary',fields:[{k:'salary',label:'Take-home salary (₹)',value:P.salary||'',num:true,ph:'0'}],onSave:v=>savePerson(k,{salary:v.salary})});
-    if(t==='save')formSheet({title:'Savings target',fields:[{k:'savePct',label:'Percent of salary',value:P.savePct??30,num:true}],onSave:v=>savePerson(k,{savePct:Math.min(100,v.savePct)})});
+    if(t==='save')formSheet({title:'Savings goal',fields:[{k:'savePct',label:'Percent of salary',value:P.savePct??30,num:true}],onSave:v=>savePerson(k,{savePct:Math.min(100,v.savePct)})});
     return}
   const md=e.target.closest('[data-mand]');
   if(md&&P){const m=(P.mandates||[]).find(x=>x.id===md.dataset.mand);if(!m)return;
