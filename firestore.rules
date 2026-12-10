@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only these two accounts can read or change the budget.
+    // Replace the two emails with the ones you created in Firebase Authentication.
+    function isFamily() {
+      return request.auth != null
+        && request.auth.token.email in ['YOUR_EMAIL@example.com', 'HER_EMAIL@example.com'];
+    }
+    match /{document=**} {
+      allow read, write: if isFamily();
+    }
+  }
+}

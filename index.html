@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<meta name="theme-color" content="#0b4f8a">
+<title>Household budget</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, a household ledger you trust at a glance.
+   IDEA: a scientific plate of the month: each cap is a gauge with a "today" mark.
+   PICTURE: the joint gauges themselves; the salary waterfall bar on the personal tab.
+   COLOUR and TYPE: white, ink, prussian for money in hand, amber at 80%, carmine past 100%. Literata throughout.
+   LAYOUT: one column, bottom tabs, a thumb-reach add button, sheets that rise from below. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--card:light-dark(#f4f6f9,#171b22);--ink:light-dark(#10131a,#e9edf3);--mute:light-dark(#5b6472,#98a2b3);
+--line:light-dark(#e2e6ec,#262c36);--pr:light-dark(#0b4f8a,#5aa2e6);--prs:light-dark(#dce9f6,#16304a);--red:light-dark(#c1121f,#ff6b6b);--amb:light-dark(#b86e00,#f0a43a);--ok:light-dark(#0b4f8a,#5aa2e6);
+--track:light-dark(#e6eaf0,#242a34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.hd{display:flex;align-items:center;gap:8px;min-height:56px}
+.hd h1{font-size:17px;font-weight:600;margin:0;flex:1}
+.mn{display:flex;align-items:center;gap:2px}
+.mn span{min-width:96px;text-align:center;font-weight:500;white-space:nowrap}
+.ib{width:44px;height:44px;border:0;background:none;border-radius:12px;font-size:20px;display:grid;place-items:center}
+.ib:hover{background:var(--card)}.ib:disabled{opacity:.3;cursor:default}
+.note{font-size:14px;padding:10px 14px;border-radius:12px;background:var(--prs);margin:12px 0 0}
+.note:empty{display:none}
+section{display:none;padding:16px 0}section.on{display:block}
+h2{font-size:22px;line-height:1.15;margin:8px 0 4px;font-weight:600;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 16px}
+.hero{background:var(--card);border-radius:18px;padding:18px}
+.big{font-size:clamp(30px,9vw,42px);font-weight:700;line-height:1.05;white-space:nowrap}
+.big small{font-size:16px;font-weight:400;color:var(--mute)}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.k{color:var(--mute);font-size:14px}
+.cap{padding:14px 0;border-bottom:1px solid var(--line);display:block;width:100%;text-align:left;background:none;border-inline:0;border-top:0}
+.cap .row b{font-weight:600}
+.amt{white-space:nowrap;text-align:right}
+.bar{position:relative;height:10px;border-radius:6px;background:var(--track);margin:8px 0 6px;overflow:visible}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--ok);transition:width .4s ease}
+.bar i.amb{background:var(--amb)}.bar i.red{background:var(--red)}.bar i.none{background:var(--mute);opacity:.5}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:1px;text-decoration:none}
+.meta{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px}
+.chip{display:inline-block;font-size:13px;padding:1px 9px;border-radius:99px;background:var(--prs);color:var(--pr);white-space:nowrap}
+.chip.amb{background:color-mix(in srgb,var(--amb) 16%,transparent);color:var(--amb)}
+.chip.red{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.chip.mut{background:var(--track);color:var(--mute)}
+.add{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;border:1.5px dashed var(--line);border-radius:14px;background:none;color:var(--pr);margin-top:14px;font-weight:500}
+.seg{display:flex;background:var(--card);border-radius:14px;padding:4px;gap:4px;margin-bottom:16px}
+.seg button{flex:1;min-height:40px;border:0;border-radius:10px;background:none;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg button.on{background:var(--bg);box-shadow:0 1px 3px #0002}
+.wf{display:flex;height:22px;border-radius:8px;overflow:hidden;background:var(--track);margin:14px 0 8px}
+.wf i{height:100%}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
+.lg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
+.li{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}
+.li .amt{font-weight:500}
+.li small{display:block;color:var(--mute);font-size:13px}
+.sh{font-size:15px;font-weight:600;margin:24px 0 4px;display:flex;justify-content:space-between;align-items:baseline}
+.sh span{font-weight:400;color:var(--mute);font-size:14px}
+.empty{color:var(--mute);font-size:14px;padding:14px 0}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .wrap{display:flex;align-items:center;gap:4px;height:64px}
+nav.tabs .t{flex:1;height:48px;border:0;background:none;border-radius:12px;color:var(--mute);font-weight:500}
+nav.tabs .t.on{color:var(--pr);background:var(--prs)}
+.fab{height:48px;padding:0 20px;border:0;border-radius:24px;background:var(--pr);color:#fff;font-weight:600;white-space:nowrap}
+:root[data-theme=dark] .fab{color:#0f1217}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fab{color:#0f1217}}
+.scrim{position:fixed;inset:0;background:#0008;z-index:20;display:none;align-items:flex-end;justify-content:center}
+.scrim.on{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;animation:up .22s ease}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}.bar i{transition:none}}
+.sheet h3{margin:0 0 14px;font-size:20px}
+label.f{display:block;margin-bottom:14px;font-size:14px;color:var(--mute)}
+label.f input,label.f select{display:block;width:100%;margin-top:4px;min-height:48px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);font-size:16px;color:var(--ink)}
+label.f input.hug{font-size:28px;font-weight:600}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+.pick button{min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:none}
+.pick button.on{border-color:var(--pr);background:var(--prs);color:var(--pr);font-weight:600}
+.acts{display:flex;gap:10px;margin-top:6px}
+.acts button{flex:1;min-height:48px;border-radius:14px;border:0;font-weight:600}
+.pri{background:var(--pr);color:#fff}
+:root[data-theme=dark] .pri{color:#0f1217}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pri{color:#0f1217}}
+.sec{background:var(--card)}
+.del{background:none;color:var(--red);border:1.5px solid color-mix(in srgb,var(--red) 40%,transparent)!important;flex:0 0 auto!important;padding:0 16px}
+.err{color:var(--red);font-size:14px;min-height:1em;margin:0 0 8px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;z-index:30;display:none;gap:14px;align-items:center;font-size:15px;max-width:92vw}
+.toast.on{display:flex}.toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;min-height:36px}
+.who{font-size:13px;color:var(--mute)}
+.gate{max-width:420px;margin:12vh auto 0;padding:0 20px}
+.gate h2{font-size:30px}
+.gate .pri{width:100%;min-height:52px;border:0;border-radius:14px;font-weight:600}
+.gate ol{padding-left:20px;color:var(--mute);font-size:15px}
+.link{background:none;border:0;color:var(--pr);text-decoration:underline;min-height:44px;padding:0}
+body.locked main,body.locked nav.tabs,body.locked header .mn{display:none}
+</style>
+</head>
+<body>
+<header><div class="wrap hd">
+  <h1>Household budget</h1>
+  <div class="mn"><button class="ib" id="prev" aria-label="Previous month">‹</button><span id="mlabel">This month</span><button class="ib" id="next" aria-label="Next month">›</button></div>
+</div></header>
+
+<div class="gate" id="gate" hidden></div>
+<main class="wrap">
+  <p class="note" id="status">Loading your budget…</p>
+
+  <section id="v-joint" class="on">
+    <div class="hero" id="jhero"></div>
+    <div id="seed"></div>
+    <div id="caps"></div>
+    <button class="add" id="addcap" hidden>+ Add a cap</button>
+  </section>
+
+  <section id="v-me">
+    <div class="seg" id="pseg"></div>
+    <div id="person"></div>
+    <p class="sub" style="margin-top:28px">Signed in as <span id="who-acct"></span>. <button class="link" id="signout">Sign out</button></p>
+  </section>
+
+  <section id="v-log">
+    <h2 id="logh">Expenses</h2>
+    <p class="sub" id="logsub"></p>
+    <div class="pick" id="logf"></div>
+    <div id="log"></div>
+  </section>
+</main>
+
+<nav class="tabs"><div class="wrap">
+  <button class="t on" data-v="joint">Joint</button>
+  <button class="t" data-v="me">Personal</button>
+  <button class="t" data-v="log">Log</button>
+  <button class="fab" id="fab" hidden>+ Add</button>
+</div></nav>
+
+<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
+<div class="toast" id="toast"><span id="tmsg"></span><button id="tundo">Undo</button></div>
+
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0});
+const R=n=>inr.format(Math.round(+n||0));
+const pad=n=>String(n).padStart(2,'0');
+const now=new Date();
+const TODAY=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+const CUR=TODAY.slice(0,7);
+const MNAMES=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mlab=m=>{const[y,mo]=m.split('-');return MNAMES[+mo-1]+' '+y};
+const dim=m=>{const[y,mo]=m.split('-').map(Number);return new Date(y,mo,0).getDate()};
+const shiftM=(m,d)=>{let[y,mo]=m.split('-').map(Number);mo+=d;while(mo<1){mo+=12;y--}while(mo>12){mo-=12;y++}return `${y}-${pad(mo)}`};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+
+const S={db:null,user:null,me:ls.get('hb.me')||'a',month:CUR,view:'joint',pv:ls.get('hb.pv')||'a',
+  caps:[],capsReady:false,people:{a:null,b:null},peopleReady:false,exp:[],expReady:false,snap:null,canWrite:true,logf:'all',myId:null};
+const PKEYS=['a','b'];
+const pname=k=>(S.people[k]?.name)||(k==='a'?'Person 1':'Person 2');
+
+/* ---------- status ---------- */
+const status=t=>{$('#status').textContent=t||''};
+
+/* ---------- derived ---------- */
+function capsForMonth(){
+  if(S.month!==CUR&&S.snap&&Array.isArray(S.snap.caps))return S.snap.caps;
+  return S.caps;
+}
+function capList(){
+  const list=capsForMonth().slice().sort((x,y)=>(x.order??0)-(y.order??0));
+  if(!list.some(c=>c.id==='other'))list.push({id:'other',name:'Other',amt:0,order:9999});
+  return list.sort((x,y)=>(x.id==='other')-(y.id==='other')||(x.order??0)-(y.order??0));
+}
+function spentBy(list){
+  const ids=new Set(list.map(c=>c.id)),m={};
+  for(const e of S.exp){const k=ids.has(e.cat)?e.cat:'other';m[k]=(m[k]||0)+(+e.amt||0)}
+  return m;
+}
+function monthPos(){
+  const D=dim(S.month);
+  if(S.month<CUR)return{d:D,D,frac:1,left:0};
+  if(S.month>CUR)return{d:0,D,frac:0,left:D};
+  const d=now.getDate();return{d,D,frac:d/D,left:D-d+1};
+}
+function pace(amt,spent,p){
+  const used=amt>0?spent/amt:0;
+  const o={used,cls:used>=1?'red':used>=.8?'amb':'',chip:'',chipc:'',bits:[]};
+  if(!(amt>0)){o.cls='none';o.chip='No cap set';o.chipc='mut';return o}
+  if(spent>=amt){o.chip=spent>amt?'Over by '+R(spent-amt):'Cap used up';o.chipc='red'}
+  else if(p.frac<1&&used>p.frac+0.05){o.chip='Ahead of pace';o.chipc='amb'}
+  else if(p.frac>=1){o.chip='Month closed';o.chipc='mut'}
+  else{o.chip='On track';o.chipc=''}
+  o.bits.push(Math.round(used*100)+'% used vs '+Math.round(p.frac*100)+'% of month');
+  if(p.frac<1&&p.d>0&&spent<amt){
+    o.bits.push(R((amt-spent)/p.left)+'/day left');
+    if(spent>0){const run=p.d+(amt-spent)/(spent/p.d);
+      if(run<p.D){const[y,mo]=S.month.split('-');o.bits.push('Runs out ~'+Math.max(p.d,Math.floor(run))+' '+MNAMES[+mo-1])}
+      else o.bits.push('Lasts the month')}
+  }
+  return o;
+}
+
+/* ---------- render ---------- */
+function render(){
+  $('#mlabel').textContent=S.month===CUR?mlab(S.month):mlab(S.month);
+  $('#next').disabled=S.month>=CUR;
+  const w=S.canWrite&&!!S.db;
+  $('#fab').hidden=!w;$('#addcap').hidden=!w||S.month!==CUR;
+  renderSeed();renderJoint();renderPerson();renderLog();
+}
+function renderJoint(){
+  const list=capList(),sp=spentBy(list),p=monthPos();
+  const total=list.reduce((a,c)=>a+(+c.amt||0),0),spent=Object.values(sp).reduce((a,b)=>a+b,0);
+  const used=total>0?spent/total:0;
+  let line;
+  if(!S.expReady&&!S.capsReady)line='Loading…';
+  else if(S.month<CUR)line='Final for '+mlab(S.month)+'.';
+  else if(total<=0)line='Set your caps below to see the pace.';
+  else line=used>p.frac+0.05?`Spending is ahead of the month: ${Math.round(used*100)}% of caps used with ${Math.round(p.frac*100)}% of the month gone.`
+    :`On track: ${Math.round(used*100)}% of caps used with ${Math.round(p.frac*100)}% of the month gone.`;
+  $('#jhero').innerHTML=`<div class="k">Joint spend, ${esc(mlab(S.month))}</div>
+   <div class="big">${esc(R(spent))} <small>of ${esc(R(total))}</small></div>
+   <div class="bar" aria-hidden="true"><i class="${used>=1?'red':used>=.8?'amb':''}" style="width:${Math.min(100,used*100)}%"></i>${p.frac>0&&p.frac<1?`<u style="left:${p.frac*100}%" title="Today"></u>`:''}</div>
+   <div class="meta"><span>${esc(line)}</span></div>
+   ${S.month===CUR&&total>spent&&p.left>0?`<div class="meta" style="margin-top:4px"><span>${esc(R((total-spent)/p.left))} a day left across all caps · ${p.left} day${p.left>1?'s':''} to go</span></div>`:''}`;
+  if(S.capsReady&&!list.length){$('#caps').innerHTML='<p class="empty">No caps yet.</p>';return}
+  $('#caps').innerHTML='<div class="sh" style="margin-top:20px">Caps <span>Bar mark = today</span></div>'+list.map(c=>{
+    const s=sp[c.id]||0,amt=+c.amt||0,o=pace(amt,s,p);
+    const pct=amt>0?Math.min(100,o.used*100):(s>0?100:0);
+    return `<button class="cap" data-cap="${esc(c.id)}"><div class="row"><b>${esc(c.name)}</b><span class="amt">${esc(R(s))} <span class="k">/ ${amt>0?esc(R(amt)):'no cap'}</span></span></div>
+     <div class="bar"><i class="${o.cls}" style="width:${pct}%"></i>${amt>0&&p.frac>0&&p.frac<1?`<u style="left:${p.frac*100}%"></u>`:''}</div>
+     <div class="meta"><span class="chip ${o.chipc}">${esc(o.chip)}</span>${o.bits.map(b=>`<span>${esc(b)}</span>`).join('')}</div></button>`}).join('');
+}
+function renderPerson(){
+  $('#pseg').innerHTML=PKEYS.map(k=>`<button data-p="${k}" class="${S.pv===k?'on':''}">${esc(pname(k))}</button>`).join('');
+  const P=S.people[S.pv];
+  if(!P){$('#person').innerHTML=`<p class="empty">${S.peopleReady?'Nothing set up for this person yet.':'Loading…'}</p>`+(S.peopleReady&&S.canWrite&&S.db?`<button class="add" id="pinit">Set up ${esc(pname(S.pv))}</button>`:'');return}
+  const sal=+P.salary||0,mands=Array.isArray(P.mandates)?P.mandates:[],mt=mands.reduce((a,m)=>a+(+m.amt||0),0);
+  const pct=P.savePct==null?30:+P.savePct,sav=sal*pct/100,left=sal-mt-sav;
+  const w=x=>sal>0?Math.max(0,x/sal*100):0;
+  const ed=S.canWrite&&!!S.db;
+  $('#person').innerHTML=`<div class="hero">
+    <div class="k">Left to spend after mandates and savings</div>
+    <div class="big" style="color:${left<0?'var(--red)':'inherit'}">${esc(R(left))}</div>
+    <div class="wf" aria-hidden="true"><i style="width:${w(mt)}%;background:var(--amb)"></i><i style="width:${w(sav)}%;background:var(--pr)"></i><i style="width:${w(left)}%;background:color-mix(in srgb,var(--pr) 35%,transparent)"></i></div>
+    <div class="lg"><span style="--c:var(--amb)">Mandates ${esc(R(mt))}</span><span style="--c:var(--pr)">Savings ${esc(R(sav))}</span><span style="--c:color-mix(in srgb,var(--pr) 35%,transparent)">Left ${esc(R(Math.max(0,left)))}</span></div>
+   </div>
+   <button class="li" data-edit="name" ${ed?'':'disabled'}><span>Name</span><span class="amt">${esc(P.name||'')}</span></button>
+   <button class="li" data-edit="salary" ${ed?'':'disabled'}><span>Monthly salary</span><span class="amt">${esc(R(sal))}</span></button>
+   <button class="li" data-edit="save" ${ed?'':'disabled'}><span>Savings target<small>${esc(pct)}% of salary</small></span><span class="amt">${esc(R(sav))}</span></button>
+   <div class="sh">Mandates <span>${esc(R(mt))} a month</span></div>
+   ${mands.length?mands.map(m=>`<button class="li" data-mand="${esc(m.id)}" ${ed?'':'disabled'}><span>${esc(m.name)}</span><span class="amt">${esc(R(m.amt))}</span></button>`).join(''):'<p class="empty">No mandates yet. Add fixed monthly outgoings like rent or EMIs.</p>'}
+   ${ed?'<button class="add" id="addmand">+ Add a mandate</button>':''}`;
+}
+function renderLog(){
+  const list=capList(),names=Object.fromEntries(list.map(c=>[c.id,c.name]));
+  $('#logh').textContent='Expenses, '+mlab(S.month);
+  let rows=S.exp.slice().sort((x,y)=>(y.date||'').localeCompare(x.date||'')||(y.at||0)-(x.at||0));
+  const cat=e=>names[e.cat]?e.cat:'other';
+  if(S.logf!=='all')rows=rows.filter(e=>cat(e)===S.logf);
+  const tot=rows.reduce((a,e)=>a+(+e.amt||0),0);
+  $('#logsub').textContent=`${rows.length} expense${rows.length===1?'':'s'} · ${R(tot)}`;
+  $('#logf').innerHTML=[['all','All'],...list.map(c=>[c.id,c.name])].map(([id,n])=>`<button data-f="${esc(id)}" class="${S.logf===id?'on':''}">${esc(n)}</button>`).join('');
+  if(!rows.length){$('#log').innerHTML=`<p class="empty">${S.expReady?'Nothing logged here yet. Tap + Add to log an expense.':'Loading…'}</p>`;return}
+  let lastD='',html='';
+  for(const e of rows){
+    if(e.date!==lastD){lastD=e.date;const[y,m,d]=(e.date||'--').split('-');html+=`<div class="sh">${esc(+d+' '+(MNAMES[+m-1]||''))}${e.date===TODAY?' <span>Today</span>':''}</div>`}
+    html+=`<button class="li" data-exp="${esc(e.id)}"><span>${esc(names[cat(e)]||'Other')}<small>${esc(e.note||'No note')} · <span class="who">${esc(pname(e.who))}</span></small></span><span class="amt">${esc(R(e.amt))}</span></button>`;
+  }
+  $('#log').innerHTML=html;
+}
+
+/* ---------- sheet ---------- */
+let onClose=null;
+function openSheet(html,bind){$('#sheet').innerHTML=html;$('#scrim').classList.add('on');bind&&bind($('#sheet'));const f=$('#sheet').querySelector('input');f&&setTimeout(()=>f.focus(),60)}
+function closeSheet(){$('#scrim').classList.remove('on');$('#sheet').innerHTML=''}
+$('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+function formSheet({title,fields,onSave,onDelete,saveLabel='Save'}){
+  openSheet(`<h3>${esc(title)}</h3><form id="sf">${fields.map(f=>`<label class="f">${esc(f.label)}<input id="sf-${f.k}" ${f.num?'inputmode="decimal" type="text"':'type="'+(f.type||'text')+'"'} value="${esc(f.value??'')}" ${f.ph?`placeholder="${esc(f.ph)}"`:''}></label>`).join('')}
+    <p class="err" id="serr"></p><div class="acts">${onDelete?'<button type="button" class="del" id="sdel">Delete</button>':''}<button type="button" class="sec" id="scan">Cancel</button><button class="pri">${esc(saveLabel)}</button></div></form>`,sh=>{
+    sh.querySelector('#scan').onclick=closeSheet;
+    onDelete&&(sh.querySelector('#sdel').onclick=async()=>{await guard(onDelete);});
+    sh.querySelector('#sf').onsubmit=async ev=>{ev.preventDefault();const v={};
+      for(const f of fields){let x=sh.querySelector('#sf-'+f.k).value.trim();
+        if(f.num){x=x.replace(/[₹,\s]/g,'');if(x==='')x='0';if(!/^\d+(\.\d+)?$/.test(x)){sh.querySelector('#serr').textContent=f.label+' must be a number.';return}x=+x}
+        else if(f.req&&!x){sh.querySelector('#serr').textContent=f.label+' is needed.';return}
+        v[f.k]=x}
+      await guard(()=>onSave(v));};
+  });
+}
+async function guard(fn){
+  try{await fn();closeSheet()}catch(e){
+    const m=e&&e.code==='permission-denied'?'This account is not allowed to change the budget. Check the email list in the Firestore rules.':'Could not save. Check your connection and try again.';
+    const el=$('#serr');if(el)el.textContent=m;else status(m)}
+}
+
+/* ---------- writes ---------- */
+async function snapshotMonth(){
+  if(!S.db)return;
+  if(!S.db)return;const ppl={};for(const k of PKEYS){const P=S.people[k];if(P)ppl[k]={name:P.name||'',salary:+P.salary||0,savePct:+P.savePct||0,mandates:P.mandates||[]}}
+  try{await S.db.doc('months/'+CUR).set({month:CUR,caps:S.caps.map(c=>({id:c.id,name:c.name,amt:+c.amt||0,order:c.order??0})),people:ppl,at:Date.now()})}catch{}
+}
+async function savePerson(k,patch){
+  const base=S.people[k]?{...S.people[k]}:{name:pname(k),salary:0,savePct:30,mandates:[]};
+  const next={...base,...patch};
+  await S.db.doc('people/'+k).set(next);S.people[k]=next;render();snapshotMonth();
+}
+function editCap(id){
+  if(S.month!==CUR){showToast('Past months are kept as they were.');return}
+  const c=S.caps.find(x=>x.id===id)||{id,name:'Other',amt:0};
+  formSheet({title:'Edit cap',fields:[{k:'name',label:'Name',value:c.name,req:true},{k:'amt',label:'Monthly cap (₹, 0 for none)',value:c.amt||'',num:true,ph:'0'}],
+    onSave:async v=>{const d={name:v.name,amt:v.amt,order:c.order??(id==='other'?9999:S.caps.length)};await S.db.doc('caps/'+id).set(d);upsertCap({id,...d});snapshotMonth()},
+    onDelete:id==='other'?null:async()=>{await S.db.doc('caps/'+id).delete();S.caps=S.caps.filter(x=>x.id!==id);render();snapshotMonth();showToast('Cap deleted. Its spend now counts under Other.')}});
+}
+function upsertCap(c){const i=S.caps.findIndex(x=>x.id===c.id);i<0?S.caps.push(c):S.caps[i]=c;render()}
+
+function expenseSheet(e){
+  const list=capList(),isNew=!e;
+  const x=e?{...e}:{amt:'',cat:list[0]?.id||'other',note:'',date:TODAY,who:S.me};
+  if(!list.some(c=>c.id===x.cat))x.cat='other';
+  openSheet(`<h3>${isNew?'Add expense':'Edit expense'}</h3><form id="ef">
+    <label class="f">Amount (₹)<input id="e-amt" class="hug" inputmode="decimal" type="text" value="${esc(x.amt)}" placeholder="0" autocomplete="off"></label>
+    <div class="k">Category</div><div class="pick" id="e-cat">${list.map(c=>`<button type="button" data-c="${esc(c.id)}" class="${c.id===x.cat?'on':''}">${esc(c.name)}</button>`).join('')}</div>
+    <label class="f">Note<input id="e-note" type="text" value="${esc(x.note)}" placeholder="Optional" autocomplete="off"></label>
+    <label class="f">Date<input id="e-date" type="date" value="${esc(x.date)}"></label>
+    <div class="k">Added by</div><div class="pick" id="e-who">${PKEYS.map(k=>`<button type="button" data-w="${k}" class="${k===x.who?'on':''}">${esc(pname(k))}</button>`).join('')}</div>
+    <p class="err" id="serr"></p>
+    <div class="acts">${isNew?'':'<button type="button" class="del" id="sdel">Delete</button>'}<button type="button" class="sec" id="scan">Cancel</button><button class="pri">${isNew?'Add':'Save'}</button></div></form>`,sh=>{
+    const pick=(sel,attr,key)=>sh.querySelector(sel).addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;x[key]=b.dataset[attr];sh.querySelectorAll(sel+' button').forEach(o=>o.classList.toggle('on',o===b))});
+    pick('#e-cat','c','cat');pick('#e-who','w','who');
+    sh.querySelector('#scan').onclick=closeSheet;
+    !isNew&&(sh.querySelector('#sdel').onclick=()=>guard(async()=>{await S.db.doc('expenses/'+e.id).delete();const keep={...e};delete keep.id;
+      showToast('Expense deleted.',async()=>{await S.db.doc('expenses/'+e.id).set(keep)})}));
+    sh.querySelector('#ef').onsubmit=ev=>{ev.preventDefault();
+      const a=sh.querySelector('#e-amt').value.replace(/[₹,\s]/g,'');
+      if(!/^\d+(\.\d+)?$/.test(a)||+a<=0){sh.querySelector('#serr').textContent='Enter an amount above zero.';return}
+      const date=sh.querySelector('#e-date').value||TODAY;
+      const d={amt:+a,cat:x.cat,note:sh.querySelector('#e-note').value.trim().slice(0,200),date,month:date.slice(0,7),who:x.who,by:S.myId||null,at:e?.at||Date.now()};
+      S.me=x.who;ls.set('hb.me',x.who);
+      guard(async()=>{if(isNew)await S.db.collection('expenses').doc(uid()).set(d);else await S.db.doc('expenses/'+e.id).set(d);
+        if(isNew)showToast(R(d.amt)+' added to '+(list.find(c=>c.id===d.cat)?.name||'Other')+(d.month!==S.month?' ('+mlab(d.month)+')':''))});
+    };
+  });
+}
+
+/* ---------- toast ---------- */
+let tt=null,undoFn=null;
+function showToast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo||null;$('#tundo').hidden=!undo;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),undo?6000:3000)}
+$('#tundo').onclick=async()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('on');if(f)try{await f()}catch{status('Could not undo.')}};
+
+/* ---------- events ---------- */
+document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('.t');if(!b)return;S.view=b.dataset.v;
+  document.querySelectorAll('.t').forEach(t=>t.classList.toggle('on',t===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='v-'+S.view));scrollTo(0,0)});
+$('#fab').onclick=()=>expenseSheet(null);
+$('#prev').onclick=()=>setMonth(shiftM(S.month,-1));
+$('#next').onclick=()=>{if(S.month<CUR)setMonth(shiftM(S.month,1))};
+$('#caps').addEventListener('click',e=>{const b=e.target.closest('[data-cap]');if(b&&S.canWrite&&S.db)editCap(b.dataset.cap)});
+$('#addcap').onclick=()=>formSheet({title:'New cap',saveLabel:'Add',fields:[{k:'name',label:'Name',req:true,ph:'e.g. Eating out'},{k:'amt',label:'Monthly cap (₹)',num:true,ph:'0'}],
+  onSave:async v=>{const id=uid(),d={name:v.name,amt:v.amt,order:Math.max(0,...S.caps.filter(c=>c.id!=='other').map(c=>c.order??0))+1};await S.db.doc('caps/'+id).set(d);upsertCap({id,...d});snapshotMonth()}});
+$('#pseg').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;S.pv=b.dataset.p;ls.set('hb.pv',S.pv);renderPerson()});
+$('#person').addEventListener('click',e=>{
+  const k=S.pv,P=S.people[k];
+  if(e.target.closest('#pinit'))return guard(()=>savePerson(k,{}));
+  const ed=e.target.closest('[data-edit]');
+  if(ed&&P){const t=ed.dataset.edit;
+    if(t==='name')formSheet({title:'Name',fields:[{k:'name',label:'Name',value:P.name,req:true}],onSave:v=>savePerson(k,{name:v.name})});
+    if(t==='salary')formSheet({title:'Monthly salary',fields:[{k:'salary',label:'Take-home salary (₹)',value:P.salary||'',num:true,ph:'0'}],onSave:v=>savePerson(k,{salary:v.salary})});
+    if(t==='save')formSheet({title:'Savings target',fields:[{k:'savePct',label:'Percent of salary',value:P.savePct??30,num:true}],onSave:v=>savePerson(k,{savePct:Math.min(100,v.savePct)})});
+    return}
+  const md=e.target.closest('[data-mand]');
+  if(md&&P){const m=(P.mandates||[]).find(x=>x.id===md.dataset.mand);if(!m)return;
+    formSheet({title:'Edit mandate',fields:[{k:'name',label:'Name',value:m.name,req:true},{k:'amt',label:'Amount per month (₹)',value:m.amt||'',num:true,ph:'0'}],
+      onSave:v=>savePerson(k,{mandates:P.mandates.map(x=>x.id===m.id?{...x,name:v.name,amt:v.amt}:x)}),
+      onDelete:()=>savePerson(k,{mandates:P.mandates.filter(x=>x.id!==m.id)})});return}
+  if(e.target.closest('#addmand')&&P)formSheet({title:'New mandate',saveLabel:'Add',fields:[{k:'name',label:'Name',req:true,ph:'e.g. Rent'},{k:'amt',label:'Amount per month (₹)',num:true,ph:'0'}],
+    onSave:v=>savePerson(k,{mandates:[...(P.mandates||[]),{id:uid(),name:v.name,amt:v.amt}]})});
+});
+$('#logf').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;S.logf=b.dataset.f;renderLog()});
+$('#log').addEventListener('click',e=>{const b=e.target.closest('[data-exp]');if(!b)return;const x=S.exp.find(y=>y.id===b.dataset.exp);if(x&&S.canWrite&&S.db)expenseSheet(x)});
+
+/* ---------- data ---------- */
+let unExp=null,expTimer=null,unSnap=null;
+function setMonth(m){S.month=m;S.exp=[];S.expReady=false;S.snap=null;S.logf='all';render();subMonth()}
+function subMonth(){
+  if(!S.db)return;
+  unExp&&unExp();unSnap&&unSnap();clearTimeout(expTimer);
+  expTimer=setTimeout(()=>{if(!S.expReady)status('Offline or slow connection. Showing what this phone last saw; new expenses will sync when you’re back online.')},10000);
+  unExp=S.db.collection('expenses').where('month','==',S.month).onSnapshot({includeMetadataChanges:true},q=>{
+    S.exp=q.docs.map(d=>({id:d.id,...d.data()}));
+    if(!q.metadata.fromCache){S.expReady=true;clearTimeout(expTimer);status('')}
+    render()},err=>{clearTimeout(expTimer);status(err&&err.code==='permission-denied'?'This account is not on the allowed list in the Firestore rules.':'Expenses could not load ('+(err&&err.code||'error')+').')});
+  if(S.month!==CUR)unSnap=S.db.doc('months/'+S.month).onSnapshot(s=>{S.snap=s.exists?s.data():null;render()},()=>{});
+}
+let snapChecked=false;
+async function maybeSnapshot(cf,pf){
+  if(snapChecked||!cf||!pf||!S.canWrite)return;snapChecked=true;
+  try{const s=await S.db.doc('months/'+CUR).get();if(!s.exists&&!s.metadata.fromCache&&S.caps.length)snapshotMonth()}catch{}
+}
+function gate(html,bind){document.body.classList.add('locked');const g=$('#gate');g.hidden=false;g.innerHTML=html;bind&&bind(g)}
+function ungate(){document.body.classList.remove('locked');$('#gate').hidden=true;$('#gate').innerHTML=''}
+function signInScreen(auth,msg){
+  gate(`<h2>Household budget</h2><p class="sub">Sign in with the account Arun set up for you.</p>
+   <form id="lf"><label class="f">Email<input id="l-em" type="email" autocomplete="username" required></label>
+   <label class="f">Password<input id="l-pw" type="password" autocomplete="current-password" required></label>
+   <p class="err" id="lerr">${esc(msg||'')}</p><button class="pri">Sign in</button></form>`,g=>{
+    g.querySelector('#lf').onsubmit=async ev=>{ev.preventDefault();const b=g.querySelector('.pri');b.disabled=true;
+      try{await auth.signInWithEmailAndPassword(g.querySelector('#l-em').value.trim(),g.querySelector('#l-pw').value)}
+      catch(e){g.querySelector('#lerr').textContent=/invalid|wrong|not-found|credential/.test(e.code||'')?'Email or password is wrong.':'Could not sign in: '+(e.code||'error');b.disabled=false}};
+  });
+}
+function renderSeed(){
+  const el=$('#seed');
+  const empty=S.capsFirm&&S.peopleFirm&&!S.caps.length&&!S.people.a&&!S.people.b;
+  el.innerHTML=empty&&S.month===CUR?`<div class="note" style="margin-top:16px">This budget is empty. Load the starting setup: Swiggy, Zepto, Groceries, Shopping and Other caps, plus Arun's nine mandates, all ready to edit.<br><button class="add" id="doseed" style="margin-top:10px">Load starting setup</button></div>`:'';
+}
+async function seed(){
+  const b=S.db.batch(),M=['Car loan','Gold chit','Insurance','SIP','Cooper food','Diesel','Internet','Gas','Credit card'];
+  b.set(S.db.doc('people/a'),{name:'Arun',salary:0,savePct:30,mandates:M.map((n,i)=>({id:'m'+(i+1),name:n,amt:0}))});
+  b.set(S.db.doc('people/b'),{name:'Wife',salary:0,savePct:30,mandates:[]});
+  [['swiggy','Swiggy',3000,1],['zepto','Zepto',2000,2],['groceries','Groceries',5000,3],['shopping','Shopping',0,4],['other','Other',0,9999]]
+    .forEach(([id,name,amt,order])=>b.set(S.db.doc('caps/'+id),{name,amt,order}));
+  await b.commit();
+}
+document.addEventListener('click',e=>{if(e.target.id==='doseed'){e.target.disabled=true;seed().catch(()=>{e.target.disabled=false;status('Could not load the starting setup.')})}
+  if(e.target.id==='signout'&&window.firebase)firebase.auth().signOut()});
+let subs=[];
+function start(){
+  if(!window.firebase||!firebase.initializeApp){gate('<h2>Household budget</h2><p class="sub">Could not load. Check your internet connection and reopen the app.</p>');return}
+  const cfg=window.FIREBASE_CONFIG;
+  if(!cfg||!cfg.apiKey){gate(`<h2>Almost there</h2><p class="sub">This app needs its Firebase settings. Paste them into <b>config.js</b> in the GitHub repository, as the setup guide in README.md explains.</p>`);return}
+  firebase.initializeApp(cfg);
+  const db=firebase.firestore();
+  try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch{}
+  const auth=firebase.auth();
+  auth.onAuthStateChanged(u=>{
+    subs.forEach(f=>f());subs=[];unExp&&unExp();unSnap&&unSnap();
+    if(!u){S.db=null;signInScreen(auth);return}
+    ungate();S.db=db;S.myId=u.uid;S.canWrite=true;S.capsFirm=S.peopleFirm=false;snapChecked=false;
+    $('#who-acct').textContent=u.email||'';
+    let cf=false,pf=false;
+    const fail=what=>err=>status(err&&err.code==='permission-denied'?'This account ('+(u.email||'')+') is not on the allowed list in the Firestore rules.':what+' could not load ('+(err&&err.code||'error')+').');
+    subs.push(db.collection('caps').onSnapshot({includeMetadataChanges:true},q=>{S.caps=q.docs.map(d=>({id:d.id,...d.data()}));S.capsReady=true;if(!q.metadata.fromCache){cf=true;S.capsFirm=true}maybeSnapshot(cf,pf);render()},fail('Caps')));
+    subs.push(db.collection('people').onSnapshot({includeMetadataChanges:true},q=>{S.people={a:null,b:null};for(const d of q.docs)if(PKEYS.includes(d.id))S.people[d.id]=d.data();S.peopleReady=true;if(!q.metadata.fromCache){pf=true;S.peopleFirm=true}maybeSnapshot(cf,pf);render()},fail('People')));
+    subMonth();
+  });
+}
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+render();
+start();
+}
+</script>
+</body>
+</html>
