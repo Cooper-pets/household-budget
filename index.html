@@ -473,7 +473,7 @@ function start(){
     let cf=false,pf=false;
     const fail=what=>err=>status(err&&err.code==='permission-denied'?'This account ('+(u.email||'')+') is not on the allowed list in the Firestore rules.':what+' could not load ('+(err&&err.code||'error')+').');
     subs.push(db.collection('caps').onSnapshot({includeMetadataChanges:true},q=>{S.caps=q.docs.map(d=>({id:d.id,...d.data()}));S.capsReady=true;if(!q.metadata.fromCache){cf=true;S.capsFirm=true}maybeSnapshot(cf,pf);render()},fail('Caps')));
-    subs.push(db.collection('people').onSnapshot({includeMetadataChanges:true},q=>{S.people={a:null,b:null};for(const d of q.docs)if(PKEYS.includes(d.id))S.people[d.id]=d.data();if(!q.metadata.fromCache&&S.people.b&&S.people.b.name==='Wife'&&!renamed){renamed=true;db.doc('people/b').update({name:'Shiv'}).catch(()=>{})}S.peopleReady=true;if(!q.metadata.fromCache){pf=true;S.peopleFirm=true}maybeSnapshot(cf,pf);render()},fail('People')));
+    subs.push(db.collection('people').onSnapshot({includeMetadataChanges:true},q=>{S.people={a:null,b:null};for(const d of q.docs)if(PKEYS.includes(d.id))S.people[d.id]=d.data();if(!q.metadata.fromCache&&!renamed){renamed=true;const fix={a:['Person 1','Arun'],b:['Person 2','Wife','Shiv']};for(const k of PKEYS){const P=S.people[k],to=fix[k].at(-1);if(P&&fix[k].slice(0,-1).includes(P.name))db.doc('people/'+k).update({name:to}).catch(()=>{})}}S.peopleReady=true;if(!q.metadata.fromCache){pf=true;S.peopleFirm=true}maybeSnapshot(cf,pf);render()},fail('People')));
     subMonth();
   });
 }
