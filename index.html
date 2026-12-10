@@ -149,7 +149,7 @@ body.locked main,body.locked nav.tabs,body.locked header .mn{display:none}
 </main>
 
 <nav class="tabs"><div class="wrap">
-  <button class="t on" data-v="joint">Joint</button>
+  <button class="t on" data-v="joint">Common</button>
   <button class="t" data-v="me">Personal</button>
   <button class="t" data-v="log">Log</button>
   <button class="fab" id="fab" hidden>+ Add</button>
@@ -197,9 +197,19 @@ function capList(){
   if(!list.some(c=>c.id==='other'))list.push({id:'other',name:'Other',amt:0,order:9999});
   return list.sort((x,y)=>(x.id==='other')-(y.id==='other')||(x.order??0)-(y.order??0));
 }
+const isCommon=e=>e.scope!=='personal';
+const DEFPCATS=[{id:'fuel',name:'Fuel',amt:0},{id:'eat',name:'Eating out',amt:0},{id:'shop',name:'Shopping',amt:0},{id:'other',name:'Other',amt:0}];
+function pcats(k){const P=S.people[k];const l=(P&&Array.isArray(P.cats))?P.cats.slice():DEFPCATS.slice();
+  if(!l.some(c=>c.id==='other'))l.push({id:'other',name:'Other',amt:0});return l.sort((x,y)=>(x.id==='other')-(y.id==='other'))}
+function pspent(k,list){const ids=new Set(list.map(c=>c.id)),m={};
+  for(const e of S.exp)if(!isCommon(e)&&e.who===k){const c=ids.has(e.cat)?e.cat:'other';m[c]=(m[c]||0)+(+e.amt||0)}return m}
+function capRow(c,s,p,attr){const amt=+c.amt||0,o=pace(amt,s,p),pct=amt>0?Math.min(100,o.used*100):(s>0?100:0);
+  return `<button class="cap" ${attr}="${esc(c.id)}"><div class="row"><b>${esc(c.name)}</b><span class="amt">${esc(R(s))} <span class="k">/ ${amt>0?esc(R(amt)):'no cap'}</span></span></div>
+     <div class="bar"><i class="${o.cls}" style="width:${pct}%"></i>${amt>0&&p.frac>0&&p.frac<1?`<u style="left:${p.frac*100}%"></u>`:''}</div>
+     <div class="meta"><span class="chip ${o.chipc}">${esc(o.chip)}</span>${o.bits.map(b=>`<span>${esc(b)}</span>`).join('')}</div></button>`}
 function spentBy(list){
   const ids=new Set(list.map(c=>c.id)),m={};
-  for(const e of S.exp){const k=ids.has(e.cat)?e.cat:'other';m[k]=(m[k]||0)+(+e.amt||0)}
+  for(const e of S.exp)if(isCommon(e)){const k=ids.has(e.cat)?e.cat:'other';m[k]=(m[k]||0)+(+e.amt||0)}
   return m;
 }
 function monthPos(){
@@ -244,18 +254,13 @@ function renderJoint(){
   else if(total<=0)line='Set your caps below to see the pace.';
   else line=used>p.frac+0.05?`Spending is ahead of the month: ${Math.round(used*100)}% of caps used with ${Math.round(p.frac*100)}% of the month gone.`
     :`On track: ${Math.round(used*100)}% of caps used with ${Math.round(p.frac*100)}% of the month gone.`;
-  $('#jhero').innerHTML=`<div class="k">Joint spend, ${esc(mlab(S.month))}</div>
+  $('#jhero').innerHTML=`<div class="k">Common spend, ${esc(mlab(S.month))}</div>
    <div class="big">${esc(R(spent))} <small>of ${esc(R(total))}</small></div>
    <div class="bar" aria-hidden="true"><i class="${used>=1?'red':used>=.8?'amb':''}" style="width:${Math.min(100,used*100)}%"></i>${p.frac>0&&p.frac<1?`<u style="left:${p.frac*100}%" title="Today"></u>`:''}</div>
    <div class="meta"><span>${esc(line)}</span></div>
    ${S.month===CUR&&total>spent&&p.left>0?`<div class="meta" style="margin-top:4px"><span>${esc(R((total-spent)/p.left))} a day left across all caps · ${p.left} day${p.left>1?'s':''} to go</span></div>`:''}`;
   if(S.capsReady&&!list.length){$('#caps').innerHTML='<p class="empty">No caps yet.</p>';return}
-  $('#caps').innerHTML='<div class="sh" style="margin-top:20px">Caps <span>Bar mark = today</span></div>'+list.map(c=>{
-    const s=sp[c.id]||0,amt=+c.amt||0,o=pace(amt,s,p);
-    const pct=amt>0?Math.min(100,o.used*100):(s>0?100:0);
-    return `<button class="cap" data-cap="${esc(c.id)}"><div class="row"><b>${esc(c.name)}</b><span class="amt">${esc(R(s))} <span class="k">/ ${amt>0?esc(R(amt)):'no cap'}</span></span></div>
-     <div class="bar"><i class="${o.cls}" style="width:${pct}%"></i>${amt>0&&p.frac>0&&p.frac<1?`<u style="left:${p.frac*100}%"></u>`:''}</div>
-     <div class="meta"><span class="chip ${o.chipc}">${esc(o.chip)}</span>${o.bits.map(b=>`<span>${esc(b)}</span>`).join('')}</div></button>`}).join('');
+  $('#caps').innerHTML='<div class="sh" style="margin-top:20px">Common caps <span>Bar mark = today</span></div>'+list.map(c=>capRow(c,sp[c.id]||0,p,'data-cap')).join('');
 }
 function renderPerson(){
   $('#pseg').innerHTML=PKEYS.map(k=>`<button data-p="${k}" class="${S.pv===k?'on':''}">${esc(pname(k))}</button>`).join('');
@@ -263,26 +268,33 @@ function renderPerson(){
   if(!P){$('#person').innerHTML=`<p class="empty">${S.peopleReady?'Nothing set up for this person yet.':'Loading…'}</p>`+(S.peopleReady&&S.canWrite&&S.db?`<button class="add" id="pinit">Set up ${esc(pname(S.pv))}</button>`:'');return}
   const sal=+P.salary||0,mands=Array.isArray(P.mandates)?P.mandates:[],sum=l=>l.reduce((a,m)=>a+(+m.amt||0),0);
   const mt=sum(mands),out=sum(mands.filter(m=>!m.sav)),inSav=sum(mands.filter(m=>m.sav));
-  const pct=P.savePct==null?30:+P.savePct,target=sal*pct/100,left=sal-mt,gap=target-inSav,goal=target>0?inSav/target:0;
+  const k=S.pv,cl=pcats(k),psp=pspent(k,cl),pt=Object.values(psp).reduce((a,b)=>a+b,0);
+  const ct=S.exp.filter(e=>isCommon(e)&&e.who===k).reduce((a,e)=>a+(+e.amt||0),0);
+  const pct=P.savePct==null?30:+P.savePct,target=sal*pct/100,left=sal-mt-pt-ct;
+  const proj=inSav+Math.max(0,left),gap=target-proj,goal=target>0?proj/target:0,rate=sal>0?proj/sal*100:0;
   const savNames=mands.filter(m=>m.sav).map(m=>m.name);
-  const rate=sal>0?inSav/sal*100:0;
-  const goalChip=!(target>0)?['Set a salary','mut']:gap<=0?['Target met','']:['Short by '+R(gap),'amb'];
-  const savLine=!savNames.length?'Tick "Counts as savings" on mandates like SIP or Gold chit to track them here.'
-    :`From ${savNames.join(', ')}. ${gap>0?`To reach ${pct}%, save ${R(gap)} more out of the ${R(Math.max(0,left))} left${left>=gap?'':' (more than what is left)'}.`:`That's ${Math.round(rate)}% of salary${gap<0?', '+R(-gap)+' above target':''}.`}`;
+  const goalChip=!(target>0)?['Set a salary','mut']:gap<=0?['On track','']:['Short by '+R(gap),'amb'];
+  const savLine=`${R(inSav)} from ${savNames.length?savNames.join(', '):'savings mandates (none ticked yet)'} + ${R(Math.max(0,left))} not spent yet${S.month===CUR?'. This falls as you spend.':'.'}${gap>0&&target>0?` Spend ${R(gap)} less to hit ${pct}%.`:target>0&&S.month===CUR?` You can still spend ${R(-gap)} and hit ${pct}%.`:''}`;
+  const pp=monthPos();
   const w=x=>sal>0?Math.max(0,x/sal*100):0;
   const ed=S.canWrite&&!!S.db;
   $('#person').innerHTML=`<div class="hero">
-    <div class="k">Left after mandates</div>
+    <div class="k">Left this month, ${esc(mlab(S.month))}</div>
     <div class="big" style="color:${left<0?'var(--red)':'inherit'}">${esc(R(left))}</div>
-    <div class="wf" aria-hidden="true"><i style="width:${w(out)}%;background:var(--amb)"></i><i style="width:${w(inSav)}%;background:var(--pr)"></i><i style="width:${w(left)}%;background:color-mix(in srgb,var(--pr) 35%,transparent)"></i></div>
-    <div class="lg"><span style="--c:var(--amb)">Outgoings ${esc(R(out))}</span><span style="--c:var(--pr)">Savings ${esc(R(inSav))}</span><span style="--c:color-mix(in srgb,var(--pr) 35%,transparent)">Left ${esc(R(Math.max(0,left)))}</span></div>
+    <div class="wf" aria-hidden="true"><i style="width:${w(out)}%;background:var(--amb)"></i><i style="width:${w(inSav)}%;background:var(--pr)"></i><i style="width:${w(pt+ct)}%;background:var(--red)"></i><i style="width:${w(left)}%;background:color-mix(in srgb,var(--pr) 35%,transparent)"></i></div>
+    <div class="lg"><span style="--c:var(--amb)">Mandates ${esc(R(out))}</span><span style="--c:var(--pr)">Savings ${esc(R(inSav))}</span><span style="--c:var(--red)">Spent ${esc(R(pt+ct))}</span><span style="--c:color-mix(in srgb,var(--pr) 35%,transparent)">Left ${esc(R(Math.max(0,left)))}</span></div>
+    <div class="meta" style="margin-top:8px"><span>Salary ${esc(R(sal))} − mandates ${esc(R(mt))} − personal spends ${esc(R(pt))} − common spends you paid ${esc(R(ct))}</span></div>
    </div>
    <div class="hero" style="margin-top:12px">
     <div class="row"><span class="k">Savings goal, ${esc(pct)}% of salary</span><span class="chip ${goalChip[1]}">${esc(goalChip[0])}</span></div>
-    <div class="row" style="margin-top:4px"><span class="big" style="font-size:28px">${esc(R(inSav))} <small>of ${esc(R(target))}</small></span><span class="amt k">${Math.round(rate)}% saved</span></div>
+    <div class="row" style="margin-top:4px"><span class="big" style="font-size:28px">${esc(R(proj))} <small>of ${esc(R(target))}</small></span><span class="amt k">${Math.round(rate)}% of salary</span></div>
     <div class="bar"><i class="${gap<=0&&target>0?'':'amb'}" style="width:${Math.min(100,goal*100)}%;${gap<=0?'background:var(--pr)':''}"></i></div>
     <div class="meta"><span>${esc(savLine)}</span></div>
    </div>
+   <div class="sh" style="margin-top:20px">${esc(pname(k))}'s spends <span>${esc(R(pt))}</span></div>
+   ${cl.map(c=>capRow(c,psp[c.id]||0,pp,'data-pcat')).join('')}
+   ${ed&&S.month===CUR?'<button class="add" id="addpcat">+ Add a personal category</button>':''}
+   <div class="sh" style="margin-top:28px">Setup</div>
    <button class="li" data-edit="name" ${ed?'':'disabled'}><span>Name</span><span class="amt">${esc(P.name||'')}</span></button>
    <button class="li" data-edit="salary" ${ed?'':'disabled'}><span>Monthly salary</span><span class="amt">${esc(R(sal))}</span></button>
    <button class="li" data-edit="save" ${ed?'':'disabled'}><span>Savings goal<small>${esc(pct)}% of salary</small></span><span class="amt">${esc(R(target))}</span></button>
@@ -292,18 +304,19 @@ function renderPerson(){
 }
 function renderLog(){
   const list=capList(),names=Object.fromEntries(list.map(c=>[c.id,c.name]));
+  const pn={};for(const k of PKEYS)pn[k]=Object.fromEntries(pcats(k).map(c=>[c.id,c.name]));
+  const cname=e=>isCommon(e)?(names[e.cat]||'Other'):(pn[e.who]?.[e.cat]||'Other');
   $('#logh').textContent='Expenses, '+mlab(S.month);
   let rows=S.exp.slice().sort((x,y)=>(y.date||'').localeCompare(x.date||'')||(y.at||0)-(x.at||0));
-  const cat=e=>names[e.cat]?e.cat:'other';
-  if(S.logf!=='all')rows=rows.filter(e=>cat(e)===S.logf);
+  if(S.logf==='common')rows=rows.filter(isCommon);else if(S.logf!=='all')rows=rows.filter(e=>!isCommon(e)&&e.who===S.logf);
   const tot=rows.reduce((a,e)=>a+(+e.amt||0),0);
   $('#logsub').textContent=`${rows.length} expense${rows.length===1?'':'s'} · ${R(tot)}`;
-  $('#logf').innerHTML=[['all','All'],...list.map(c=>[c.id,c.name])].map(([id,n])=>`<button data-f="${esc(id)}" class="${S.logf===id?'on':''}">${esc(n)}</button>`).join('');
+  $('#logf').innerHTML=[['all','All'],['common','Common'],...PKEYS.map(k=>[k,pname(k)+' personal'])].map(([id,n])=>`<button data-f="${esc(id)}" class="${S.logf===id?'on':''}">${esc(n)}</button>`).join('');
   if(!rows.length){$('#log').innerHTML=`<p class="empty">${S.expReady?'Nothing logged here yet. Tap + Add to log an expense.':'Loading…'}</p>`;return}
   let lastD='',html='';
   for(const e of rows){
     if(e.date!==lastD){lastD=e.date;const[y,m,d]=(e.date||'--').split('-');html+=`<div class="sh">${esc(+d+' '+(MNAMES[+m-1]||''))}${e.date===TODAY?' <span>Today</span>':''}</div>`}
-    html+=`<button class="li" data-exp="${esc(e.id)}"><span>${esc(names[cat(e)]||'Other')}<small>${esc(e.note||'No note')} · <span class="who">${esc(pname(e.who))}</span></small></span><span class="amt">${esc(R(e.amt))}</span></button>`;
+    html+=`<button class="li" data-exp="${esc(e.id)}"><span>${esc(cname(e))}<small>${isCommon(e)?'Common · paid by '+esc(pname(e.who)):esc(pname(e.who))+'’s personal'}${e.note?' · '+esc(e.note):''}</small></span><span class="amt">${esc(R(e.amt))}</span></button>`;
   }
   $('#log').innerHTML=html;
 }
@@ -354,19 +367,24 @@ function editCap(id){
 function upsertCap(c){const i=S.caps.findIndex(x=>x.id===c.id);i<0?S.caps.push(c):S.caps[i]=c;render()}
 
 function expenseSheet(e){
-  const list=capList(),isNew=!e;
-  const x=e?{...e}:{amt:'',cat:list[0]?.id||'other',note:'',date:TODAY,who:S.me};
-  if(!list.some(c=>c.id===x.cat))x.cat='other';
+  const isNew=!e;
+  const x=e?{...e,scope:isCommon(e)?'common':'personal'}:{amt:'',scope:ls.get('hb.scope')||'common',cat:null,note:'',date:TODAY,who:S.me};
+  const cats=()=>x.scope==='common'?capList():pcats(x.who);
+  const fixCat=()=>{const l=cats();if(!l.some(c=>c.id===x.cat))x.cat=l[0]?.id||'other'};fixCat();
+  const catHtml=()=>cats().map(c=>`<button type="button" data-c="${esc(c.id)}" class="${c.id===x.cat?'on':''}">${esc(c.name)}</button>`).join('');
+  const whoLbl=()=>x.scope==='common'?'Paid by':'Whose spend';
   openSheet(`<h3>${isNew?'Add expense':'Edit expense'}</h3><form id="ef">
+    <div class="seg" id="e-scope"><button type="button" data-s="common" class="${x.scope==='common'?'on':''}">Common</button><button type="button" data-s="personal" class="${x.scope==='personal'?'on':''}">Personal</button></div>
     <label class="f">Amount (₹)<input id="e-amt" class="hug" inputmode="decimal" type="text" value="${esc(x.amt)}" placeholder="0" autocomplete="off"></label>
-    <div class="k">Category</div><div class="pick" id="e-cat">${list.map(c=>`<button type="button" data-c="${esc(c.id)}" class="${c.id===x.cat?'on':''}">${esc(c.name)}</button>`).join('')}</div>
+    <div class="k" id="e-whol">${whoLbl()}</div><div class="pick" id="e-who">${PKEYS.map(k=>`<button type="button" data-w="${k}" class="${k===x.who?'on':''}">${esc(pname(k))}</button>`).join('')}</div>
+    <div class="k">Category</div><div class="pick" id="e-cat">${catHtml()}</div>
     <label class="f">Note<input id="e-note" type="text" value="${esc(x.note)}" placeholder="Optional" autocomplete="off"></label>
     <label class="f">Date<input id="e-date" type="date" value="${esc(x.date)}"></label>
-    <div class="k">Added by</div><div class="pick" id="e-who">${PKEYS.map(k=>`<button type="button" data-w="${k}" class="${k===x.who?'on':''}">${esc(pname(k))}</button>`).join('')}</div>
     <p class="err" id="serr"></p>
     <div class="acts">${isNew?'':'<button type="button" class="del" id="sdel">Delete</button>'}<button type="button" class="sec" id="scan">Cancel</button><button class="pri">${isNew?'Add':'Save'}</button></div></form>`,sh=>{
-    const pick=(sel,attr,key)=>sh.querySelector(sel).addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;x[key]=b.dataset[attr];sh.querySelectorAll(sel+' button').forEach(o=>o.classList.toggle('on',o===b))});
-    pick('#e-cat','c','cat');pick('#e-who','w','who');
+    const redo=()=>{fixCat();sh.querySelector('#e-cat').innerHTML=catHtml();sh.querySelector('#e-whol').textContent=whoLbl()};
+    const pick=(sel,attr,key,after)=>sh.querySelector(sel).addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;x[key]=b.dataset[attr];sh.querySelectorAll(sel+' button').forEach(o=>o.classList.toggle('on',o===b));after&&after()});
+    pick('#e-cat','c','cat');pick('#e-who','w','who',()=>x.scope==='personal'&&redo());pick('#e-scope','s','scope',redo);
     sh.querySelector('#scan').onclick=closeSheet;
     !isNew&&(sh.querySelector('#sdel').onclick=()=>guard(async()=>{await S.db.doc('expenses/'+e.id).delete();const keep={...e};delete keep.id;
       showToast('Expense deleted.',async()=>{await S.db.doc('expenses/'+e.id).set(keep)})}));
@@ -374,10 +392,10 @@ function expenseSheet(e){
       const a=sh.querySelector('#e-amt').value.replace(/[₹,\s]/g,'');
       if(!/^\d+(\.\d+)?$/.test(a)||+a<=0){sh.querySelector('#serr').textContent='Enter an amount above zero.';return}
       const date=sh.querySelector('#e-date').value||TODAY;
-      const d={amt:+a,cat:x.cat,note:sh.querySelector('#e-note').value.trim().slice(0,200),date,month:date.slice(0,7),who:x.who,by:S.myId||null,at:e?.at||Date.now()};
-      S.me=x.who;ls.set('hb.me',x.who);
+      const d={amt:+a,scope:x.scope,cat:x.cat,note:sh.querySelector('#e-note').value.trim().slice(0,200),date,month:date.slice(0,7),who:x.who,by:S.myId||null,at:e?.at||Date.now()};
+      S.me=x.who;ls.set('hb.me',x.who);ls.set('hb.scope',x.scope);
       guard(async()=>{if(isNew)await S.db.collection('expenses').doc(uid()).set(d);else await S.db.doc('expenses/'+e.id).set(d);
-        if(isNew)showToast(R(d.amt)+' added to '+(list.find(c=>c.id===d.cat)?.name||'Other')+(d.month!==S.month?' ('+mlab(d.month)+')':''))});
+        if(isNew)showToast(R(d.amt)+' added to '+(d.scope==='personal'?pname(d.who)+'’s ':'')+(cats().find(c=>c.id===d.cat)?.name||'Other')+(d.month!==S.month?' ('+mlab(d.month)+')':''))});
     };
   });
 }
@@ -400,6 +418,14 @@ $('#pseg').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(
 $('#person').addEventListener('click',e=>{
   const k=S.pv,P=S.people[k];
   if(e.target.closest('#pinit'))return guard(()=>savePerson(k,{}));
+  const pc=e.target.closest('[data-pcat]');
+  if(pc&&P&&S.canWrite){if(S.month!==CUR){showToast('Past months are kept as they were.');return}
+    const cl=pcats(k),c=cl.find(x=>x.id===pc.dataset.pcat);if(!c)return;
+    formSheet({title:'Edit category',fields:[{k:'name',label:'Name',value:c.name,req:true},{k:'amt',label:'Monthly cap (₹, 0 for none)',value:c.amt||'',num:true,ph:'0'}],
+      onSave:v=>savePerson(k,{cats:cl.map(x=>x.id===c.id?{...x,name:v.name,amt:v.amt}:x)}),
+      onDelete:c.id==='other'?null:()=>savePerson(k,{cats:cl.filter(x=>x.id!==c.id)})});return}
+  if(e.target.closest('#addpcat')&&P)return formSheet({title:'New personal category',saveLabel:'Add',fields:[{k:'name',label:'Name',req:true,ph:'e.g. Gym'},{k:'amt',label:'Monthly cap (₹, 0 for none)',num:true,ph:'0'}],
+    onSave:v=>{const cl=pcats(k),o=cl.filter(x=>x.id!=='other'),ot=cl.filter(x=>x.id==='other');return savePerson(k,{cats:[...o,{id:uid(),name:v.name,amt:v.amt},...ot]})}});
   const ed=e.target.closest('[data-edit]');
   if(ed&&P){const t=ed.dataset.edit;
     if(t==='name')formSheet({title:'Name',fields:[{k:'name',label:'Name',value:P.name,req:true}],onSave:v=>savePerson(k,{name:v.name})});
