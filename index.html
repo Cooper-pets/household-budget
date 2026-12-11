@@ -266,7 +266,7 @@ function renderJoint(){
 }
 function renderPerson(){
   $('#pseg').innerHTML=PKEYS.map(k=>`<button data-p="${k}" class="${S.pv===k?'on':''}">${esc(pname(k))}</button>`).join('');
-  const P=S.people[S.pv];
+  const P=S.people[S.pv]||(S.peopleReady?{name:pname(S.pv),salary:0,savePct:30,mandates:[]}:null);
   if(!P){$('#person').innerHTML=`<p class="empty">${S.peopleReady?'Nothing set up for this person yet.':'Loading…'}</p>`+(S.peopleReady&&S.canWrite&&S.db?`<button class="add" id="pinit">Set up ${esc(pname(S.pv))}</button>`:'');return}
   const sal=+P.salary||0,mands=Array.isArray(P.mandates)?P.mandates:[],sum=l=>l.reduce((a,m)=>a+(+m.amt||0),0);
   const mt=sum(mands),out=sum(mands.filter(m=>!m.sav)),inSav=sum(mands.filter(m=>m.sav));
@@ -282,6 +282,7 @@ function renderPerson(){
   const ed=S.canWrite&&!!S.db;
   $('#person').innerHTML=`<div class="hero">
     <div class="k">Left this month, ${esc(mlab(S.month))}</div>
+    ${!(+P.salary>0)&&S.canWrite&&S.db?'<button class="add" data-edit="salary" style="margin:8px 0">Set '+esc(pname(S.pv))+'’s monthly salary</button>':''}
     <div class="big" style="color:${left<0?'var(--red)':'inherit'}">${esc(R(left))}</div>
     <div class="wf" aria-hidden="true"><i style="width:${w(out)}%;background:var(--amb)"></i><i style="width:${w(inSav)}%;background:var(--pr)"></i><i style="width:${w(pt+ct)}%;background:var(--red)"></i><i style="width:${w(left)}%;background:color-mix(in srgb,var(--pr) 35%,transparent)"></i></div>
     <div class="lg"><span style="--c:var(--amb)">Mandates ${esc(R(out))}</span><span style="--c:var(--pr)">Savings ${esc(R(inSav))}</span><span style="--c:var(--red)">Spent ${esc(R(pt+ct))}</span><span style="--c:color-mix(in srgb,var(--pr) 35%,transparent)">Left ${esc(R(Math.max(0,left)))}</span></div>
@@ -421,7 +422,7 @@ $('#addcap').onclick=()=>formSheet({title:'New cap',saveLabel:'Add',fields:[{k:'
   onSave:async v=>{const id=uid(),d={name:v.name,amt:v.amt,order:Math.max(0,...S.caps.filter(c=>c.id!=='other').map(c=>c.order??0))+1};await S.db.doc('caps/'+id).set(d);upsertCap({id,...d});snapshotMonth()}});
 $('#pseg').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;S.pv=b.dataset.p;ls.set('hb.pv',S.pv);renderPerson()});
 $('#person').addEventListener('click',e=>{
-  const k=S.pv,P=S.people[k];
+  const k=S.pv,P=S.people[k]||{name:pname(k),salary:0,savePct:30,mandates:[]};
   if(e.target.closest('#pinit'))return guard(()=>savePerson(k,{}));
   const pc=e.target.closest('[data-pcat]');
   if(pc&&P&&S.canWrite){if(S.month!==CUR){showToast('Past months are kept as they were.');return}
