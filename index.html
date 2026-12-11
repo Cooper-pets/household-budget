@@ -106,6 +106,7 @@ label.f input.hug{font-size:28px;font-weight:600}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;z-index:30;display:none;gap:14px;align-items:center;font-size:15px;max-width:92vw}
 .toast.on{display:flex}.toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;min-height:36px}
 .who{font-size:13px;color:var(--mute)}
+.newcat{display:flex;gap:8px;margin:-6px 0 14px}.newcat input{flex:1;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px}.newcat button{min-height:44px;padding:0 16px;border:0;border-radius:12px;font-weight:600}
 .tg{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px;cursor:pointer}
 .tg input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--pr);flex:none}
 .tg small{display:block;color:var(--mute);font-size:13px}
@@ -363,6 +364,17 @@ async function savePerson(k,patch){
   const next={...base,...patch};
   await S.db.doc('people/'+k).set(next);S.people[k]=next;render();snapshotMonth();
 }
+function detailSheet(title,rows,onEdit){
+  rows=rows.slice().sort((x,y)=>(y.date||'').localeCompare(x.date||'')||(y.at||0)-(x.at||0));
+  const tot=rows.reduce((a,e)=>a+(+e.amt||0),0);
+  openSheet(`<h3>${esc(title)}</h3><p class="sub">${rows.length} spend${rows.length===1?'':'s'} in ${esc(mlab(S.month))} · ${esc(R(tot))}</p>
+    <div id="dl">${rows.length?rows.map(e=>{const[y,m,d]=(e.date||'--').split('-');return `<button class="li" data-dexp="${esc(e.id)}"><span>${esc(e.note||'No note')}<small>${esc(+d+' '+(MNAMES[+m-1]||''))} · ${isCommon(e)?'paid by ':''}${esc(pname(e.who))}</small></span><span class="amt">${esc(R(e.amt))}</span></button>`}).join(''):'<p class="empty">Nothing spent here yet.</p>'}</div>
+    <div class="acts" style="margin-top:16px">${onEdit?'<button type="button" class="sec" id="dedit">Edit category</button>':''}<button type="button" class="pri" id="dclose">Close</button></div>`,sh=>{
+    sh.querySelector('#dclose').onclick=closeSheet;
+    onEdit&&(sh.querySelector('#dedit').onclick=onEdit);
+    sh.querySelector('#dl').addEventListener('click',ev=>{const b=ev.target.closest('[data-dexp]');if(!b)return;const x=S.exp.find(y=>y.id===b.dataset.dexp);if(x&&S.canWrite&&S.db)expenseSheet(x)});
+  });
+}
 function editCap(id){
   if(S.month!==CUR){showToast('Past months are kept as they were.');return}
   const c=S.caps.find(x=>x.id===id)||{id,name:'Other',amt:0};
@@ -377,19 +389,28 @@ function expenseSheet(e){
   const x=e?{...e,scope:isCommon(e)?'common':'personal'}:{amt:'',scope:ls.get('hb.scope')||'common',cat:null,note:'',date:TODAY,who:S.me};
   const cats=()=>x.scope==='common'?capList():pcats(x.who);
   const fixCat=()=>{const l=cats();if(!l.some(c=>c.id===x.cat))x.cat=l[0]?.id||'other'};fixCat();
-  const catHtml=()=>cats().map(c=>`<button type="button" data-c="${esc(c.id)}" class="${c.id===x.cat?'on':''}">${esc(c.name)}</button>`).join('');
+  const catHtml=()=>cats().map(c=>`<button type="button" data-c="${esc(c.id)}" class="${c.id===x.cat?'on':''}">${esc(c.name)}</button>`).join('')+(S.canWrite?'<button type="button" data-new="1">+ New</button>':'');
   const whoLbl=()=>x.scope==='common'?'Paid by':'Whose spend';
   openSheet(`<h3>${isNew?'Add expense':'Edit expense'}</h3><form id="ef">
     <div class="seg" id="e-scope"><button type="button" data-s="common" class="${x.scope==='common'?'on':''}">Common</button><button type="button" data-s="personal" class="${x.scope==='personal'?'on':''}">Personal</button></div>
     <label class="f">Amount (₹)<input id="e-amt" class="hug" inputmode="decimal" type="text" value="${esc(x.amt)}" placeholder="0" autocomplete="off"></label>
     <div class="k" id="e-whol">${whoLbl()}</div><div class="pick" id="e-who">${PKEYS.map(k=>`<button type="button" data-w="${k}" class="${k===x.who?'on':''}">${esc(pname(k))}</button>`).join('')}</div>
     <div class="k">Category</div><div class="pick" id="e-cat">${catHtml()}</div>
+    <div class="newcat" id="e-new" hidden><input id="e-newn" type="text" placeholder="New category name, e.g. Medical" autocomplete="off"><button type="button" class="sec" id="e-newb">Add</button></div>
     <label class="f">Note<input id="e-note" type="text" value="${esc(x.note)}" placeholder="Optional" autocomplete="off"></label>
     <label class="f">Date<input id="e-date" type="date" value="${esc(x.date)}"></label>
     <p class="err" id="serr"></p>
     <div class="acts">${isNew?'':'<button type="button" class="del" id="sdel">Delete</button>'}<button type="button" class="sec" id="scan">Cancel</button><button class="pri">${isNew?'Add':'Save'}</button></div></form>`,sh=>{
     const redo=()=>{fixCat();sh.querySelector('#e-cat').innerHTML=catHtml();sh.querySelector('#e-whol').textContent=whoLbl()};
     const pick=(sel,attr,key,after)=>sh.querySelector(sel).addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;x[key]=b.dataset[attr];sh.querySelectorAll(sel+' button').forEach(o=>o.classList.toggle('on',o===b));after&&after()});
+    sh.querySelector('#e-cat').addEventListener('click',ev=>{if(ev.target.closest('[data-new]')){ev.stopImmediatePropagation();const n=sh.querySelector('#e-new');n.hidden=false;sh.querySelector('#e-newn').focus()}},true);
+    sh.querySelector('#e-newb').onclick=async()=>{const name=sh.querySelector('#e-newn').value.trim();if(!name)return;
+      const ex=cats().find(c=>c.name.toLowerCase()===name.toLowerCase());
+      if(ex){x.cat=ex.id}else try{const id=uid();
+        if(x.scope==='common'){const d={name,amt:0,order:Math.max(0,...S.caps.filter(c=>c.id!=='other').map(c=>c.order??0))+1};await S.db.doc('caps/'+id).set(d);upsertCap({id,...d})}
+        else{const cl=pcats(x.who);await savePerson(x.who,{cats:[...cl.filter(c=>c.id!=='other'),{id,name,amt:0},...cl.filter(c=>c.id==='other')]})}
+        x.cat=id;snapshotMonth()}catch{sh.querySelector('#serr').textContent='Could not add the category.';return}
+      sh.querySelector('#e-new').hidden=true;sh.querySelector('#e-newn').value='';redo()};
     pick('#e-cat','c','cat');pick('#e-who','w','who',()=>x.scope==='personal'&&redo());pick('#e-scope','s','scope',redo);
     sh.querySelector('#scan').onclick=closeSheet;
     !isNew&&(sh.querySelector('#sdel').onclick=()=>guard(async()=>{await S.db.doc('expenses/'+e.id).delete();const keep={...e};delete keep.id;
@@ -397,6 +418,7 @@ function expenseSheet(e){
     sh.querySelector('#ef').onsubmit=ev=>{ev.preventDefault();
       const a=sh.querySelector('#e-amt').value.replace(/[₹,\s]/g,'');
       if(!/^\d+(\.\d+)?$/.test(a)||+a<=0){sh.querySelector('#serr').textContent='Enter an amount above zero.';return}
+      if(x.cat==='other'&&!sh.querySelector('#e-note').value.trim()){sh.querySelector('#serr').textContent='Add a note for Other, so you know what it was for.';sh.querySelector('#e-note').focus();return}
       const date=sh.querySelector('#e-date').value||TODAY;
       const d={amt:+a,scope:x.scope,cat:x.cat,note:sh.querySelector('#e-note').value.trim().slice(0,200),date,month:date.slice(0,7),who:x.who,by:S.myId||null,at:e?.at||Date.now()};
       S.me=x.who;ls.set('hb.me',x.who);ls.set('hb.scope',x.scope);
@@ -417,7 +439,9 @@ document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target
 $('#fab').onclick=()=>expenseSheet(null);
 $('#prev').onclick=()=>{if(S.month>START)setMonth(shiftM(S.month,-1))};
 $('#next').onclick=()=>{if(S.month<CUR)setMonth(shiftM(S.month,1))};
-$('#caps').addEventListener('click',e=>{const b=e.target.closest('[data-cap]');if(b&&S.canWrite&&S.db)editCap(b.dataset.cap)});
+$('#caps').addEventListener('click',e=>{const b=e.target.closest('[data-cap]');if(!b)return;const id=b.dataset.cap,list=capList(),ids=new Set(list.map(c=>c.id));
+  const c=list.find(x=>x.id===id);const rows=S.exp.filter(x=>isCommon(x)&&(ids.has(x.cat)?x.cat:'other')===id);
+  detailSheet(c?c.name:'Other',rows,S.canWrite&&S.db&&S.month===CUR?()=>editCap(id):null)});
 $('#addcap').onclick=()=>formSheet({title:'New cap',saveLabel:'Add',fields:[{k:'name',label:'Name',req:true,ph:'e.g. Eating out'},{k:'amt',label:'Monthly cap (₹)',num:true,ph:'0'}],
   onSave:async v=>{const id=uid(),d={name:v.name,amt:v.amt,order:Math.max(0,...S.caps.filter(c=>c.id!=='other').map(c=>c.order??0))+1};await S.db.doc('caps/'+id).set(d);upsertCap({id,...d});snapshotMonth()}});
 $('#pseg').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;S.pv=b.dataset.p;ls.set('hb.pv',S.pv);renderPerson()});
@@ -425,11 +449,11 @@ $('#person').addEventListener('click',e=>{
   const k=S.pv,P=S.people[k]||{name:pname(k),salary:0,savePct:30,mandates:[]};
   if(e.target.closest('#pinit'))return guard(()=>savePerson(k,{}));
   const pc=e.target.closest('[data-pcat]');
-  if(pc&&P&&S.canWrite){if(S.month!==CUR){showToast('Past months are kept as they were.');return}
-    const cl=pcats(k),c=cl.find(x=>x.id===pc.dataset.pcat);if(!c)return;
-    formSheet({title:'Edit category',fields:[{k:'name',label:'Name',value:c.name,req:true},{k:'amt',label:'Monthly cap (₹, 0 for none)',value:c.amt||'',num:true,ph:'0'}],
+  if(pc&&P){const cl=pcats(k),c=cl.find(x=>x.id===pc.dataset.pcat);if(!c)return;const ids=new Set(cl.map(x=>x.id));
+    const rows=S.exp.filter(x=>!isCommon(x)&&x.who===k&&(ids.has(x.cat)?x.cat:'other')===c.id);
+    return detailSheet(pname(k)+'’s '+c.name,rows,S.canWrite&&S.db&&S.month===CUR?()=>formSheet({title:'Edit category',fields:[{k:'name',label:'Name',value:c.name,req:true},{k:'amt',label:'Monthly cap (₹, 0 for none)',value:c.amt||'',num:true,ph:'0'}],
       onSave:v=>savePerson(k,{cats:cl.map(x=>x.id===c.id?{...x,name:v.name,amt:v.amt}:x)}),
-      onDelete:c.id==='other'?null:()=>savePerson(k,{cats:cl.filter(x=>x.id!==c.id)})});return}
+      onDelete:c.id==='other'?null:()=>savePerson(k,{cats:cl.filter(x=>x.id!==c.id)})}):null)}
   if(e.target.closest('#addpcat')&&P)return formSheet({title:'New personal category',saveLabel:'Add',fields:[{k:'name',label:'Name',req:true,ph:'e.g. Gym'},{k:'amt',label:'Monthly cap (₹, 0 for none)',num:true,ph:'0'}],
     onSave:v=>{const cl=pcats(k),o=cl.filter(x=>x.id!=='other'),ot=cl.filter(x=>x.id==='other');return savePerson(k,{cats:[...o,{id:uid(),name:v.name,amt:v.amt},...ot]})}});
   const ed=e.target.closest('[data-edit]');
@@ -463,7 +487,13 @@ function subMonth(){
   if(S.month!==CUR)unSnap=S.db.doc('months/'+S.month).onSnapshot(s=>{S.snap=s.exists?s.data():null;render()},()=>{});
 }
 let snapChecked=false;
+let migChecked=false;
+async function migrate(){if(migChecked||!S.canWrite||!S.db)return;migChecked=true;
+  try{const m=await S.db.doc('meta/migrations').get();if(m.metadata.fromCache)return(migChecked=false);const done=m.exists?m.data():{};
+    if(!done.medical){if(!S.caps.some(c=>(c.name||'').toLowerCase()==='medical'))await S.db.doc('caps/medical').set({name:'Medical',amt:0,order:Math.max(0,...S.caps.filter(c=>c.id!=='other').map(c=>c.order??0))+1});
+      await S.db.doc('meta/migrations').set({...done,medical:true})}}catch{migChecked=false}}
 async function maybeSnapshot(cf,pf){
+  if(cf&&pf&&(S.caps.length||S.people.a))migrate();
   if(snapChecked||!cf||!pf||!S.canWrite)return;snapChecked=true;
   try{const s=await S.db.doc('months/'+CUR).get();if(!s.exists&&!s.metadata.fromCache&&S.caps.length)snapshotMonth()}catch{}
 }
